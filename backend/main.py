@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import time
 from contextlib import asynccontextmanager
@@ -45,8 +46,13 @@ from .state import find, lock, public, state
 
 @asynccontextmanager
 async def lifespan(app):
-    bootstrap()
-    state.load()
+    try:
+        bootstrap()
+        state.load()
+    except Exception as exc:
+        logging.error("startup_failed error=%s", type(exc).__name__)
+        raise RuntimeError("Application startup failed") from None
+    logging.getLogger("uvicorn.error").info("startup_complete")
     yield
 
 
@@ -122,8 +128,12 @@ def preview():
 
 @api.get("/readyz")
 def ready():
-    with Session() as db:
-        db.execute(text("SELECT 1"))
+    try:
+        with Session() as db:
+            db.execute(text("SELECT 1"))
+    except Exception as exc:
+        logging.error("database_check_failed error=%s", type(exc).__name__)
+        raise HTTPException(503, "Database unavailable") from None
     return health()
 
 

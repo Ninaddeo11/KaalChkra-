@@ -43,7 +43,7 @@ Use Python 3.12 or 3.13, Node 24, npm and Docker. Start only the database when r
 docker compose up -d db
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r backend/requirements.txt
+python -m pip install -r backend/requirements-dev.txt
 python -m alembic upgrade head
 python -m uvicorn backend.main:app --reload
 ```

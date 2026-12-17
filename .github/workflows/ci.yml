@@ -1,0 +1,18 @@
+name: Validate Kaalchakra
+on: [push, pull_request]
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run lint && npm test && npm run build
+      - run: docker compose up -d --build
+      - run: docker compose exec -T app sh -c 'ruff check backend && mypy backend/*.py && python -m pytest backend/tests -q'
+      - run: npx playwright install --with-deps chromium
+      - run: curl --retry 15 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:8000/v1/readyz && npm run e2e
+      - if: always()
+        run: docker compose down

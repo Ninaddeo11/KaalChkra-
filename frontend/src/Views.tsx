@@ -1,0 +1,688 @@
+import { useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AreaChart,
+  Area,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  api,
+  fmt,
+  stamp,
+  short,
+  save,
+  type Data,
+  type Incident,
+  type Profile,
+  type RecordEvent,
+} from "./api";
+import { EdgeInfo, Graph, Raw } from "./Graph";
+import ShlokaExperience from "./ShlokaExperience";
+type Props = { data: Data; user: Profile; incident: string; page: string };
+function Cases({ data }: { data: Data }) {
+  const [q, set] = useState("");
+  return (
+    <article className="panel">
+      <h3>Latest incidents</h3>
+      <input
+        placeholder="Filter by ID, severity or status"
+        onChange={(e) => set(e.target.value)}
+      />
+      {data.incidents
+        .filter((i) =>
+          JSON.stringify(i).toLowerCase().includes(q.toLowerCase()),
+        )
+        .map((i) => (
+          <Link className="line" key={i.id} to={"/app/incidents/" + i.id}>
+            <b className={i.band}>{i.band}</b>
+            <strong>{i.title}</strong>
+            <code>{i.id}</code>
+            <span>
+              Risk {fmt(i.risk)} · {fmt(i.confidence)}% confidence · {i.status}
+            </span>
+            <small>
+              Created {stamp(i.created)} · Updated {stamp(i.updated)}
+            </small>
+            Investigate →
+          </Link>
+        ))}
+    </article>
+  );
+}
+function Hops({ data, incident }: Pick<Props, "data" | "incident">) {
+  return (
+    <article className="panel">
+      <h3>Predicted next hops</h3>
+      <p>Rule-based estimates. Dashed links do not contribute to risk.</p>
+      {data.predictions
+        .filter((v) => !incident || v.incident === incident)
+        .map((v) => (
+          <details key={v.id}>
+            <summary>
+              <code>{v.rule_id}</code> · {v.target} · {fmt(v.confidence)}% ·{" "}
+              {data.nodes.find((n) => n.id === v.target)?.predicted
+                ? "Predicted target"
+                : "Previously observed"}
+            </summary>
+            <EdgeInfo edge={v} />
+          </details>
+        ))}
+    </article>
+  );
+}
+function Overview({ data: d }: Props) {
+  const buckets: Record<string, number> = {};
+  d.edges
+    .filter(
+      (v) =>
+        ["USED", "OPENED", "CONNECTED_TO", "COMMUNICATED_WITH"].includes(
+          v.type,
+        ) && v.rule_id === "OBS",
+    )
+    .forEach((e) => {
+      const key = e.timestamp.slice(5, 13);
+      buckets[key] = (buckets[key] || 0) + 1;
+    });
+  const chart = Object.entries(buckets)
+    .sort()
+    .map(([k, count]) => ({ hour: k.slice(-2) + ":00", count }));
+  return (
+    <>
+      <p>Observe. Correlate. Investigate. Anticipate.</p>
+      <div className="metrics">
+        {Object.entries(d.metrics).map(([k, v]) => (
+          <div className="panel" key={k}>
+            <small>{k}</small>
+            <strong>
+              {v}
+              {k.includes("confidence") ? "%" : ""}
+            </strong>
+          </div>
+        ))}
+      </div>
+      <Cases data={d} />
+      <div className="grid2">
+        <section className="panel">
+          <h3>Threat activity · observed links / UTC hour</h3>
+          <ResponsiveContainer width="100%" height={208}>
+            <AreaChart data={chart}>
+              <XAxis dataKey="hour" fontSize={11} />
+              <YAxis width={35} />
+              <Tooltip contentStyle={{ background: "#121927" }} />
+              <Area
+                type="monotone"
+                dataKey="count"
+                stroke="#55c7d9"
+                fill="#55c7d935"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </section>
+        <div className="panel">
+          <h3>Incident severity</h3>
+          {["Critical", "High", "Medium", "Low"].map((k) => (
+            <div className="line" key={k}>
+              <b className={k}>{k}</b>
+              <span>{d.incidents.filter((i) => i.band === k).length}</span>
+            </div>
+          ))}
+        </div>
+        <div className="panel">
+          <h3>High-risk entities</h3>
+          {d.nodes
+            .filter((n) => n.risk >= 55)
+            .slice(0, 6)
+            .map((n) => (
+              <Link
+                key={n.id}
+                to={"/app/events?q=" + encodeURIComponent(n.id)}
+                className="line"
+              >
+                {n.label}
+                <code>{fmt(n.risk)}</code>
+              </Link>
+            ))}
+        </div>
+        <Hops data={d} incident="" />
+      </div>
+      <Feed data={d} />
+    </>
+  );
+}
+function Feed({ data }: { data: Data }) {
+  return (
+    <section className="panel">
+      <h3>Recent security events</h3>
+      {[...data.events]
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+        .slice(0, 8)
+        .map((e) => (
+          <Link
+            key={e.event_id}
+            to={"/app/events?q=" + e.event_id}
+            className="line"
+          >
+            <code>{short(e.timestamp)}</code>
+            {e.source} · {e.action} → {e.target_id}
+            <span>{e.attributes.decoy}</span>
+          </Link>
+        ))}
+    </section>
+  );
+}
+function Exports({ i, user }: { i: Incident; user: Profile }) {
+  return (
+    <article className="panel">
+      <h3>
+        {i.id} · {i.title} · {i.band} {fmt(i.risk)}
+      </h3>
+      {user.role !== "Viewer" ? (
+        <div className="row">
+          {["pdf", "json", "manifest", "timeline"].map((f) => (
+            <a
+              className="outline"
+              key={f}
+              href={"/v1/reports/" + i.id + "/export?format=" + f}
+            >
+              {f === "manifest" ? "SHA-256 manifest" : f.toUpperCase()} ↓
+            </a>
+          ))}
+        </div>
+      ) : (
+        "Analyst access required to export"
+      )}
+    </article>
+  );
+}
+type Story = {
+  mode: string;
+  summary: string;
+  supports: string[];
+  timeline: { ts: string; claim: string; edge_ids: string[] }[];
+  hypotheses: { text: string; confidence: number; supports: string[] }[];
+  unknowns: string[];
+  recommended_checks: string[];
+};
+function Investigator({ i }: { i: Incident }) {
+  const [tab, set] = useState("Summary");
+  const q = useQuery({
+    queryKey: ["story", i.id, i.version],
+    queryFn: () => api<Story>("incidents/" + i.id + "/narrative"),
+  });
+  const s = q.data;
+  function refs(ids: string[]) {
+    return ids.map((id) => (
+      <Link key={id} className="chip" to={"/app/evidence?q=" + id}>
+        {id}
+      </Link>
+    ));
+  }
+  return (
+    <section className="panel">
+      <h3>AI investigator</h3>
+      {s ? (
+        <>
+          <small>{s.mode}</small>
+          <div className="row">
+            {[
+              "Summary",
+              "Timeline",
+              "Hypotheses",
+              "Unknowns",
+              "Recommended checks",
+            ].map((k) => (
+              <button
+                key={k}
+                className={tab === k ? "active" : ""}
+                onClick={() => set(k)}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+          {tab === "Summary" ? (
+            <>
+              <p>{s.summary}</p>
+              {refs(s.supports)}
+            </>
+          ) : tab === "Timeline" ? (
+            s.timeline.map((t) => (
+              <p key={t.edge_ids[0]}>
+                {stamp(t.ts)} · {t.claim}
+                {refs(t.edge_ids)}
+              </p>
+            ))
+          ) : tab === "Hypotheses" ? (
+            s.hypotheses.map((h) => (
+              <p key={h.text}>
+                {h.text} {fmt(h.confidence)}% {refs(h.supports)}
+              </p>
+            ))
+          ) : (
+            (tab === "Unknowns" ? s.unknowns : s.recommended_checks).map(
+              (t) => <p key={t}>{t}</p>,
+            )
+          )}
+        </>
+      ) : q.error ? (
+        <button onClick={() => q.refetch()}>Retry narrative</button>
+      ) : (
+        "Loading…"
+      )}
+    </section>
+  );
+}
+function Analysis({ data, incident, user, page }: Props) {
+  const i = data.incidents.find((v) => v.id === incident);
+  if (!i) return <h2>Incident not found</h2>;
+  return (
+    <>
+      <small>
+        {i.id} • {i.status} • {stamp(i.created)}
+      </small>
+      <h2>{i.title}</h2>
+      <div className="metrics">
+        {(
+          ["risk", "confidence", "novelty", "tightness", "severity"] as const
+        ).map((k) => (
+          <div key={k} className="panel">
+            <small>{k}</small>
+            <strong className={k === "risk" ? i.band : ""}>{fmt(i[k])}</strong>
+          </div>
+        ))}
+      </div>
+      <Investigator i={i} />
+      <div className="panel">
+        <h3>Cross-domain evidence</h3>
+        {data.edges
+          .filter((e) => e.incident === incident && e.type === "FOLLOWED_BY")
+          .map((e) => (
+            <details key={e.id}>
+              <summary>
+                {e.source} → {e.target} • {fmt(e.confidence)}%
+              </summary>
+              <EdgeInfo edge={e} />
+            </details>
+          ))}
+        <details>
+          <summary>Decoy decisions</summary>
+          <p>
+            Two dimensions must exceed 0.3. Passing this gate still requires
+            sufficient link confidence.
+          </p>
+          <pre>{JSON.stringify(data.rejected, null, 2)}</pre>
+        </details>
+      </div>
+      {page !== "intelligence" && <Graph data={data} incident={incident} />}
+      <Feed data={data} />
+      <Hops data={data} incident={incident} />
+      <Exports i={i} user={user} />
+    </>
+  );
+}
+function Explorer({ data, page, user }: Props) {
+  const [params] = useSearchParams(),
+    [q, set] = useState(params.get("q") || ""),
+    [source, filter] = useState(""),
+    [offset, move] = useState(0),
+    [after, since] = useState("");
+  const evidence = page === "evidence";
+  const query = useQuery({
+    queryKey: ["events", data.run, data.seq, q, source, after, offset],
+    queryFn: () =>
+      api<RecordEvent[]>(
+        "events?" +
+          new URLSearchParams({
+            q,
+            source,
+            since: after,
+            offset: String(offset),
+            limit: "40",
+          }),
+      ),
+    enabled: !evidence,
+  });
+  const edges = data.edges.filter((e) =>
+    JSON.stringify(e).toLowerCase().includes(q.toLowerCase()),
+  );
+  const rows = evidence ? edges.slice(offset, offset + 40) : query.data || [];
+  return (
+    <section className="panel">
+      <div className="row">
+        <input
+          aria-label="Search"
+          value={q}
+          placeholder="Search records or entity"
+          onChange={(e) => {
+            set(e.target.value);
+            move(0);
+          }}
+        />
+        {!evidence && (
+          <>
+            <select
+              aria-label="Source"
+              onChange={(e) => {
+                filter(e.target.value);
+                move(0);
+              }}
+            >
+              <option value="">All sources</option>
+              <option>physical</option>
+              <option>identity</option>
+              <option>network</option>
+            </select>
+            <label>
+              Since UTC{" "}
+              <input
+                type="datetime-local"
+                onChange={(e) => {
+                  move(0);
+                  since(e.target.value);
+                }}
+              />
+            </label>
+          </>
+        )}
+        <button disabled={!offset} onClick={() => move(offset - 40)}>
+          Previous
+        </button>
+        <button disabled={rows.length < 40} onClick={() => move(offset + 40)}>
+          Next
+        </button>
+        {user.role !== "Viewer" && (
+          <button
+            onClick={async () => {
+              await api("evidence/access?action=csv&resource=" + page, {});
+              save(
+                "rows.csv",
+                [
+                  "time,reference",
+                  ...rows.map(
+                    (v) => v.timestamp + "," + ("id" in v ? v.id : v.event_id),
+                  ),
+                ].join("\n"),
+                "text/csv",
+              );
+            }}
+          >
+            CSV
+          </button>
+        )}
+      </div>
+      {query.isError && <button onClick={() => query.refetch()}>Retry</button>}
+      {!rows.length && !query.isFetching && <p>No matching records</p>}
+      {rows.map((v) =>
+        "id" in v ? (
+          <details key={v.id} open={v.id === q}>
+            <summary>
+              {stamp(v.timestamp)} • {v.type} • {v.source} → {v.target}
+            </summary>
+            <EdgeInfo edge={v} />
+          </details>
+        ) : (
+          v.timestamp >= after && (
+            <details key={v.event_id} open={v.event_id === q}>
+              <summary>
+                {stamp(v.timestamp)} · {v.source} · {v.action} · {v.target_id} ·{" "}
+                {v.event_id}
+              </summary>
+              <Raw id={v.event_id} />
+            </details>
+          )
+        ),
+      )}
+    </section>
+  );
+}
+function Simulator({ data: d, user }: Props) {
+  const [mode, set] = useState("replay"),
+    [scenario, choose] = useState("LAB-7-CLONED-BADGE"),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false);
+  const qc = useQueryClient();
+  async function action(k: string) {
+    wait(true);
+    fail("");
+    try {
+      await api("simulator/" + k, {});
+      await qc.invalidateQueries({ queryKey: ["workspace"] });
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  if (user.role === "Viewer" || !user.demo) return <p>Access denied</p>;
+  return (
+    <>
+      <article className="panel">
+        <h3>{d.status} • Synthetic activity</h3>
+        <p>
+          {scenario === "benign"
+            ? "Seeded identity traffic."
+            : "Investigate a late-night access anomaly, a VLAN change and an outbound TLS transfer among two decoys."}{" "}
+          Starting a run archives the current workspace.
+        </p>
+        <div className="row">
+          <select
+            aria-label="Scenario"
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option>LAB-7-CLONED-BADGE</option>
+            <option>benign</option>
+          </select>
+          <select aria-label="Mode" onChange={(e) => set(e.target.value)}>
+            <option>replay</option>
+            <option>live</option>
+            <option>stress</option>
+          </select>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              action("scenarios/" + scenario + "/run?mode=" + mode)
+            }
+          >
+            Run scenario
+          </button>
+          {["pause", "resume", "reset"].map((k) => (
+            <button
+              disabled={
+                busy ||
+                (k === "pause" && d.status !== "Running") ||
+                (k === "resume" && d.status !== "Paused")
+              }
+              key={k}
+              onClick={() => action(k)}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+        <p role="status">{error}</p>
+        <code>
+          {d.metrics["Total events"]} processed ·{" "}
+          {d.edges.filter((e) => e.type === "FOLLOWED_BY").length} correlations
+          · {d.incidents.length} incidents · {d.predictions.length} predictions
+        </code>
+      </article>
+      <Feed data={d} />
+      <Graph data={d} />
+    </>
+  );
+}
+function Admin({ page, user }: Props) {
+  const logs = page === "audit",
+    allowed = user.role === "Admin";
+  const q = useQuery({
+    queryKey: [page],
+    queryFn: () => api(logs ? "audit" : "config"),
+    enabled: !logs || allowed,
+  });
+  const [msg, set] = useState("");
+  if (logs && !allowed) return <p>Access denied</p>;
+  async function submit(f: HTMLFormElement) {
+    const v = Object.fromEntries(new FormData(f));
+    try {
+      await (v.username
+        ? api("users?role=" + v.role, {
+            username: v.username,
+            password: v.password,
+          })
+        : api("config?link=" + v.link + "&incident=" + v.incident, {}));
+      set("Saved");
+      f.reset();
+      q.refetch();
+    } catch (e) {
+      set(String(e));
+    }
+  }
+  return (
+    <>
+      <div className="panel">
+        {!logs && (
+          <>
+            <h3>
+              {user.name} · {user.role}
+            </h3>
+            <button
+              onClick={() => {
+                document.body.classList.toggle("contrast");
+                localStorage.contrast = String(
+                  document.body.classList.contains("contrast"),
+                );
+              }}
+            >
+              Toggle high contrast
+            </button>
+            {allowed && (
+              <>
+                <h3>Create or update user</h3>
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit(e.currentTarget);
+                  }}
+                >
+                  <input name="username" placeholder="Username" required />
+                  <input
+                    name="password"
+                    type="password"
+                    placeholder="New password"
+                    minLength={8}
+                    required
+                  />
+                  <select name="role">
+                    <option>Viewer</option>
+                    <option>Analyst</option>
+                    <option>Admin</option>
+                  </select>
+                  <button>Save user</button>
+                </form>
+                <h3>Runtime thresholds</h3>
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submit(e.currentTarget);
+                  }}
+                >
+                  {["link", "incident"].map((k) => (
+                    <input
+                      type="number"
+                      key={k}
+                      name={k}
+                      min="0"
+                      max="100"
+                      placeholder={k}
+                      required
+                    />
+                  ))}
+                  <button>Apply</button>
+                </form>
+                <p>{msg}</p>
+              </>
+            )}
+          </>
+        )}
+        {q.error ? (
+          <button onClick={() => q.refetch()}>Retry</button>
+        ) : logs && Array.isArray(q.data) ? (
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  {["Actor", "Action", "Resource", "Timestamp"].map((k) => (
+                    <th key={k}>{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {q.data.map((v) => (
+                  <tr key={v.id}>
+                    <td>{v.actor}</td>
+                    <td>{v.action}</td>
+                    <td>{v.resource}</td>
+                    <td>{stamp(v.ts)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <pre>{JSON.stringify(q.data, null, 2)}</pre>
+        )}
+      </div>
+      {!logs && <ShlokaExperience />}
+    </>
+  );
+}
+export function Views(props: Props) {
+  const { page, data, incident, user } = props;
+  const { incidentId } = useParams();
+  if (incidentId) return <Analysis {...props} incident={incidentId} />;
+  if (
+    !data.incidents.length &&
+    ["predictions", "intelligence", "incidents", "reports"].includes(page)
+  )
+    return (
+      <p>
+        No active incidents. <Link to="/app/simulator">Open simulator →</Link>
+      </p>
+    );
+  switch (page) {
+    case "overview":
+      return <Overview {...props} />;
+    case "intelligence":
+      return <Analysis {...props} />;
+    case "graph":
+    case "timeline":
+      return (
+        <Graph data={data} incident={incident} timeline={page === "timeline"} />
+      );
+    case "incidents":
+      return <Cases data={data} />;
+    case "predictions":
+      return <Hops data={data} incident={incident} />;
+    case "events":
+    case "evidence":
+      return <Explorer {...props} />;
+    case "reports":
+      return data.incidents.map((i) => (
+        <Exports key={i.id} i={i} user={user} />
+      ));
+    case "simulator":
+      return <Simulator {...props} />;
+    case "settings":
+    case "audit":
+      return <Admin {...props} />;
+    default:
+      return <Link to="/app">Page not found · Return to overview</Link>;
+  }
+}

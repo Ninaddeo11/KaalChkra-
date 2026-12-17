@@ -1,0 +1,4 @@
+limit: 3
+decay: 0.7
+depth: 3
+likelihood_scale: 20

@@ -1,0 +1,12 @@
+window: 600
+weights: {temporal: 0.30, identity: 0.30, device: 0.25, behavioural: 0.15}
+gate: 0.3
+minimum_dimensions: 2
+cap: 200
+prior: 1.15
+link: 60
+incident: 65
+version: '1.0'
+identity: [1, 0.7, 0.3]
+device: [1, 0.8, 0.5]
+z_limit: 4

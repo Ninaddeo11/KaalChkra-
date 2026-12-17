@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: kaal
+      POSTGRES_USER: kaal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kaal"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://kaal:${POSTGRES_PASSWORD:-local}@db/kaal
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      DEMO: ${DEMO:-true}
+volumes:
+  data:

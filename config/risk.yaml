@@ -1,0 +1,7 @@
+weights: {confidence: 0.35, severity: 0.30, novelty: 0.20, tightness: 0.15}
+bands: {Critical: 75, High: 55, Medium: 30, Low: 0}
+critical_gate: 60
+penalty: 5
+weak: 70
+criticality_weight: 0.6
+actions: {flow: 1, door_open: 0.9, vlan_join: 0.6, login_failed: 0.3}

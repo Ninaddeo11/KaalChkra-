@@ -1,0 +1,449 @@
+import asyncio
+import json
+import os
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+)
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import select, text
+
+from .db import Session
+from .events import Input, config, normalize
+from .reports import pdf, report
+from .schema_v1 import Audit, User
+from .scoring import c, r
+from .security import (
+    Login,
+    audit,
+    bootstrap,
+    current,
+    demo,
+    hasher,
+    issue,
+    login,
+    require,
+    verify,
+)
+from .simulator import lab, noise
+from .state import find, lock, public, state
+
+
+@asynccontextmanager
+async def lifespan(app):
+    bootstrap()
+    state.load()
+    yield
+
+
+app = FastAPI(title="Kaalchakra", lifespan=lifespan)
+api = APIRouter(prefix="/v1")
+origins = os.getenv(
+    "ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
+).split(",")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+
+
+@app.exception_handler(HTTPException)
+async def problem(request, exc):
+    return JSONResponse(
+        {
+            "type": "about:blank",
+            "title": exc.detail,
+            "status": exc.status_code,
+            "instance": request.url.path,
+        },
+        exc.status_code,
+        media_type="application/problem+json",
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return await problem(
+        request, HTTPException(422, "Invalid input: " + str(exc.errors()[0]["loc"]))
+    )
+
+
+@api.get("/healthz")
+def health():
+    return {"status": "ok", "demo": demo}
+
+
+@api.get("/preview")
+def preview():
+    # Only expose known synthetic fixtures, never submitted event fields.
+    fixtures = {e["event_id"]: e for e in lab()}
+    with lock:
+        observed = (
+            {v["event_id"] for v in state.records if v["event_id"] in fixtures}
+            if demo
+            else set(fixtures)
+        )
+    return [
+        e["target_id"]
+        for k, e in fixtures.items()
+        if k in observed and not e["attributes"].get("decoy")
+    ]
+
+
+@api.get("/readyz")
+def ready():
+    with Session() as db:
+        db.execute(text("SELECT 1"))
+    return health()
+
+
+api.post("/login")(login)
+
+
+@api.post("/refresh")
+def refresh(request: Request, response: Response):
+    return issue(response, verify(request.cookies.get("refresh"), "refresh"))
+
+
+@api.get("/me")
+def me(u=Depends(current)):
+    return dict(name=u.id, role=u.role, demo=demo)
+
+
+@api.post("/logout")
+def logout(response: Response, u=Depends(current)):
+    with Session.begin() as db:
+        db.merge(u).epoch += 1
+    for k in ("refresh", "access"):
+        response.delete_cookie(k, path="/v1")
+    audit(u.id, "logout", "session")
+    return {}
+
+
+@api.post("/users")
+def users(body: Login, role: Literal["Viewer", "Analyst", "Admin"], u=require("Admin")):
+    if body.username == u.id:
+        raise HTTPException(409, "Use another admin for this change")
+    with Session.begin() as db:
+        old = db.get(User, body.username)
+        db.merge(
+            User(
+                id=body.username,
+                password=hasher.hash(body.password),
+                role=role,
+                epoch=old.epoch + 1 if old else 0,
+            )
+        )
+    audit(u.id, "user update", body.username)
+    return {"role": role}
+
+
+@api.get("/config")
+def settings(u=Depends(current)):
+    return dict(correlation=c, risk=r, features=config("feature_flags"))
+
+
+@api.post("/config")
+def update(
+    link: int = Query(ge=0, le=100),
+    incident: int = Query(ge=0, le=100),
+    u=require("Admin"),
+):
+    with lock:
+        c.update(link=link, incident=incident)
+        audit(u.id, "thresholds", f"{link}/{incident}")
+        state.graph = state.store.snapshot(state.records)
+        state.publish("incident_update", {"reset": True})
+    return settings()
+
+
+def page(items, offset, limit):
+    return items[max(0, offset) : max(0, offset) + min(500, max(1, limit))]
+
+
+@api.get("/audit")
+def logs(offset: int = 0, limit: int = 100, u=require("Admin")):
+    with Session() as db:
+        return db.scalars(
+            select(Audit)
+            .order_by(Audit.id.desc())
+            .offset(max(offset, 0))
+            .limit(max(1, min(limit, 500)))
+        ).all()
+
+
+@api.get("/workspace")
+def workspace(u=Depends(current)):
+    with lock:
+        return Response(json.dumps(state.view()), media_type="application/json")
+
+
+@api.get("/metrics")
+def metrics(u=Depends(current)):
+    return state.view()["metrics"]
+
+
+@api.post("/evidence/access")
+def evidence_access(
+    action: Literal["csv", "copy", "json", "snapshot"],
+    resource: str = Query(max_length=128),
+    u=require("Analyst"),
+):
+    audit(u.id, action, resource)
+    return {"recorded": True}
+
+
+@api.post("/events")
+def ingest(body: Input | list[Input], u=require("Analyst")):
+    items = body if isinstance(body, list) else [body]
+    if len(items) > 2000:
+        raise HTTPException(413, "Batch limit 2000")
+    count = state.ingest([normalize(v) for v in items])
+    audit(u.id, "ingest", str(count))
+    return {"accepted": count}
+
+
+@api.get("/events")
+def events(
+    offset: int = 0,
+    limit: int = 100,
+    q: str = "",
+    since: str = "",
+    source: str = "",
+    u=Depends(current),
+):
+    return page(
+        [
+            public(v)
+            for v in reversed(state.records)
+            if v["timestamp"] >= since
+            and (not source or source == v["source"])
+            and q.lower() in str(public(v)).lower()
+        ],
+        offset,
+        limit,
+    )
+
+
+@api.get("/events/{id}")
+def event(id: str, u=Depends(current)):
+    for v in state.records:
+        if v["event_id"] == id:
+            audit(u.id, "evidence", id)
+            return v | public(v) if u.role != "Viewer" else public(v)
+    raise HTTPException(404, "Unknown event")
+
+
+@api.get("/graph")
+def graph(u=Depends(current)):
+    return state.graph
+
+
+@api.get("/graph/asof")
+def snapshot(ts: datetime, known_at: datetime | None = None, u=Depends(current)):
+    if not ts.tzinfo or (known_at and not known_at.tzinfo):
+        raise HTTPException(422, "Timezone required")
+    return state.store.snapshot(
+        [
+            v
+            for v in state.records
+            if datetime.fromisoformat(v["timestamp"]) <= ts
+            and (not known_at or datetime.fromisoformat(v["ingest_time"]) <= known_at)
+        ]
+    )
+
+
+@api.get("/nodes/{id}")
+def node(id: str, u=Depends(current)):
+    return find(state.graph["nodes"], id)
+
+
+@api.get("/nodes/{id}/neighbors")
+def neighbors(id: str, u=Depends(current)):
+    node(id)
+    return [v for v in state.graph["edges"] if id in (v["source"], v["target"])]
+
+
+@api.get("/edges/{id}/evidence")
+def evidence(id: str, u=Depends(current)):
+    v = find(state.graph["edges"], id)
+    return dict(edge=v, events=[event(i, u) for i in v["evidence_ids"]])
+
+
+@api.get("/incidents")
+def incidents(offset: int = 0, limit: int = 100, u=Depends(current)):
+    return page(state.graph["incidents"], offset, limit)
+
+
+@api.get("/incidents/{id}")
+def incident(id: str, u=Depends(current)):
+    return state.incident(id)
+
+
+@api.get("/predictions")
+def predictions(offset: int = 0, limit: int = 100, u=Depends(current)):
+    return page(state.graph["predictions"], offset, limit)
+
+
+@api.get("/incidents/{id}/predictions")
+def predicted(id: str, u=Depends(current)):
+    return [v for v in state.graph["predictions"] if v["incident"] == id]
+
+
+@api.get("/incidents/{id}/versions")
+def versions(id: str, u=Depends(current)):
+    from .schema_v1 import Incident
+
+    with Session() as db:
+        return [
+            v
+            for v in db.scalars(select(Incident.info).where(Incident.run == state.run))
+            if v["id"] == id
+        ]
+
+
+@api.get("/incidents/{id}/narrative")
+def story(id: str, u=Depends(current)):
+    return report(state.graph, state.records, state.incident(id))["narrative"]
+
+
+@api.get("/reports/{id}/export")
+def export(
+    id: str,
+    format: Literal["pdf", "json", "manifest", "timeline"] = "json",
+    u=require("Analyst"),
+):
+    data = report(state.graph, state.records, state.incident(id))
+    audit(u.id, "export " + format, id)
+    binary = format == "pdf"
+    return Response(
+        pdf(data)
+        if binary
+        else json.dumps(
+            data.get("events" if format == "timeline" else format, data), indent=2
+        ),
+        media_type="application/pdf" if binary else "application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{id}-{format}.{"pdf" if binary else "json"}"'
+        },
+    )
+
+
+async def simulate(run, mode):
+    for e in lab():
+        await asyncio.sleep({"live": 4, "stress": 0.4, "replay": 0.18}[mode])
+        while run == state.run and state.status == "Paused":
+            await asyncio.sleep(0.1)
+        if run != state.run:
+            return
+        state.ingest([e])
+    if run == state.run:
+        state.status = "Complete"
+        state.publish("incident_update", {"status": state.status})
+
+
+tasks: set = set()
+
+
+@api.post("/simulator/scenarios/{name}/run")
+async def start(
+    name: Literal["LAB-7-CLONED-BADGE", "benign"],
+    mode: Literal["live", "stress", "replay"] = "replay",
+    seed: int = 7,
+    u=require("Analyst"),
+):
+    if not demo:
+        raise HTTPException(403, "Demo only")
+    state.replace(list(noise(seed)))
+    state.status = "Running" if name != "benign" else "Complete"
+    if state.status == "Running":
+        task = asyncio.create_task(simulate(state.run, mode))
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+    audit(u.id, "simulate", name)
+    return {"status": state.status}
+
+
+@api.post("/simulator/{action}")
+async def control(action: Literal["pause", "resume", "reset"], u=require("Analyst")):
+    if not demo:
+        raise HTTPException(403, "Demo only")
+    if action == "reset":
+        state.replace(list(noise()))
+    elif state.status != ("Running" if action == "pause" else "Paused"):
+        raise HTTPException(409, "Invalid state")
+    state.status = {"pause": "Paused", "resume": "Running", "reset": "Idle"}[action]
+    state.publish("incident_update", {"status": state.status})
+    audit(u.id, action, "simulation")
+    return {"status": state.status}
+
+
+@api.websocket("/stream")
+async def stream(ws: WebSocket, since_seq: int = 0):
+    if ws.headers.get("origin") and ws.headers["origin"] not in origins:
+        return await ws.close()
+    try:
+        verify(ws.cookies.get("access"))
+    except HTTPException:
+        return await ws.close(4401)
+    await ws.accept()
+    if since_seq > state.seq or (
+        state.stream and since_seq < state.stream[0]["seq"] - 1
+    ):
+        state.publish("incident_update", {"reset": True})
+        since_seq = state.seq - 1
+    last = time.monotonic()
+    try:
+        while True:
+            if time.monotonic() - last >= 15 or last > 0 and since_seq == 0:
+                verify(ws.cookies.get("access"))
+                if since_seq > state.seq:
+                    since_seq = 0
+                state.publish("heartbeat", {})
+                last = time.monotonic()
+            with lock:
+                batch = [m for m in state.stream if m["seq"] > since_seq]
+            for msg in batch:
+                await ws.send_json(msg)
+                since_seq = msg["seq"]
+            try:
+                if (await asyncio.wait_for(ws.receive(), 0.3))[
+                    "type"
+                ] == "websocket.disconnect":
+                    break
+            except TimeoutError:
+                pass
+    except HTTPException:
+        await ws.close(4401)
+
+
+app.include_router(api)
+root = Path("frontend/dist").resolve()
+
+
+@app.get("/{path:path}")
+def spa(path: str):
+    f = (root / path).resolve()
+    if path.startswith("v1/"):
+        raise HTTPException(404, "No endpoint")
+    return FileResponse(
+        f if f.is_relative_to(root) and f.is_file() else root / "index.html"
+    )

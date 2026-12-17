@@ -1,0 +1,25 @@
+import { test, expect } from "@playwright/test";
+test("live pause, resume and full graph", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/login");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("local-demo");
+  await page.getByRole("button", {name:"Sign in"}).click();
+  await page.getByTitle("simulator").click();
+  await page.getByLabel("Mode").selectOption("live");
+  await page.getByText("Run scenario").click();
+  await page.getByRole("button", {name:"pause",exact:true}).click();
+  await expect(page.getByText("Paused • Synthetic activity")).toBeVisible();
+  await page.getByRole("button", {name:"resume",exact:true}).click();
+  await expect(page.getByText("Complete • Synthetic activity")).toBeVisible({ timeout: 40000 });
+  await page.getByTitle("graph",{exact:true}).click();
+  await page.getByLabel("Scope").selectOption("Full");
+  await expect(page.getByText(/514 entities/)).toBeVisible();
+  await page.getByLabel("Scope").selectOption("Incident");
+  await page.getByLabel("Predicted", {exact:false}).uncheck();
+  await page.getByLabel("Find node").fill("D-7");
+  await page.getByLabel("Find node").press("Enter");
+  await expect(page.locator(".drawer h2")).toHaveText("D-7");
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,15 @@
+doors:
+  D-7: {zone: Server Annex, switch: SW-A7, vlan: 30, sensitivity: 4, adjacent: [Data Vault]}
+  D-9: {zone: Data Vault, switch: SW-A7, vlan: 30, sensitivity: 5, adjacent: [Server Annex]}
+  D-3: {zone: Lab 3, switch: SW-B2, vlan: 10, sensitivity: 2}
+  Main Gate: {zone: Perimeter, switch: null, vlan: null, sensitivity: 1}
+assets: {NAS-RESEARCH-01: 5, DB-02: 4, ARCHIVE: 3, PRINT: 1}
+acl:
+  research: [VLAN-30]
+  VLAN-30: [NAS-RESEARCH-01, DB-02, ARCHIVE, PRINT]
+credentials:
+  C-4471: {user: U-1029, doors: [D-7, D-9, D-3, Main Gate]}
+devices:
+  LT-1029: {user: U-1029, mac: '02:00:00:00:10:29'}
+baseline:
+  U-1029: {hours: ['08:30','18:00'], doors: [Main Gate,D-3], vlan: 10, outbound_mb: 40}

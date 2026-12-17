@@ -1,0 +1,14 @@
+fastapi[standard]
+sqlalchemy
+alembic
+psycopg[binary]
+networkx
+pyyaml
+pyjwt
+argon2-cffi
+reportlab
+pytest
+hypothesis
+ruff
+mypy
+types-PyYAML

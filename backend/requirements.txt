@@ -1,12 +1,4 @@
-fastapi[standard]
-sqlalchemy
-alembic
-psycopg[binary]
-networkx
-pyyaml
-pyjwt
-argon2-cffi
-reportlab
+-r ../requirements.txt
 pytest
 hypothesis
 ruff

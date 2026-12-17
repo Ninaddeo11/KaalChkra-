@@ -10,13 +10,15 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from .db import Session
+from .db import Session, hosted
 from .schema_v1 import Audit, Role, User
 
-demo = os.getenv("DEMO", "true").lower() == "true"
+demo = os.getenv("DEMO", "false" if hosted else "true").lower() == "true"
 secret = os.getenv("JWT_SECRET") or secrets.token_hex(32)
 password = os.getenv("ADMIN_PASSWORD") or "local-demo"
-if not demo and (len(os.getenv("JWT_SECRET", "")) < 32 or len(password) < 12):
+if (hosted or not demo) and (
+    len(os.getenv("JWT_SECRET", "")) < 32 or len(password) < 12
+):
     raise RuntimeError("Configure production secrets")
 hasher = PasswordHasher()
 roles = ["Viewer", "Analyst", "Admin"]
@@ -41,7 +43,7 @@ def bootstrap():
             db.merge(Role(id=role))
         db.flush()
         admin = db.get(User, "admin")
-        if admin and not demo:
+        if admin and (hosted or not demo):
             try:
                 hasher.verify(admin.password, "local-demo")
             except VerifyMismatchError:
@@ -89,7 +91,7 @@ def issue(response, u):
             token,
             max_age=ttl,
             httponly=True,
-            secure=not demo,
+            secure=hosted or not demo,
             samesite="strict",
             path="/v1",
         )

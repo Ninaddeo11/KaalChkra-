@@ -1,0 +1,10 @@
+.venv/
+.env*
+*.log
+*.db
+test-results/
+frontend/dist/
+**/__pycache__/
+.*_cache/
+.hypothesis/
+node_modules/

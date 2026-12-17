@@ -25,6 +25,16 @@ Compose starts PostgreSQL 17 with a named volume, runs Alembic upgrades and star
 4. Open Incidents → LAB-7 CLONED BADGE. Review the confidence dimensions, rejected decoys, version and investigator citations. Timeline replays the foreground sequence, compressing idle gaps. Use 1×, 5×, 20×, step buttons or the scrubber.
 5. Expand Predictions for D-9, NAS-RESEARCH-01 and possible repeated contact with 203.0.113.45. Reports downloads PDF, JSON, timeline and SHA-256 manifest files. Admins can review access in Audit.
 
+## Vercel Services
+
+Import the repository root as one Vercel project. Keep the project root at `.`. [vercel.json](vercel.json) sends `/v1/*` to FastAPI and other paths to Vite. The frontend's own rewrites cover React routes and leave Vite modules and static assets intact. FastAPI starts at `backend.main:app` from the repository root to load shared YAML. Browser requests, reports, authentication cookies and the socket share the same origin. There are no service bindings. PostgreSQL and the optional investigator are external. Interactive API docs remain local.
+
+For each hosted environment, supply a separate managed PostgreSQL DATABASE_URL, a strong ADMIN_PASSWORD (12+ characters), JWT_SECRET (32+ characters) and DEMO=false. Keep Vercel system environment variables enabled. Use ORIGINS for additional comma-separated HTTPS origins such as custom domains. Keep secrets out of VITE_* variables. Run `python -m pip install -r requirements.txt` and `python -m alembic upgrade head` with the target database URL in a trusted release environment before serving requests. Never point preview builds at the production database.
+
+For local verification start the database and migrate it as below, then run `npx vercel@69.4.0 dev --local` from the repository root on port 3000. In another terminal run `node tests/vercel-smoke.mjs` after installing Playwright Chromium. Use an isolated seeded demo database. For another port set VERCEL_TEST_PORT for the smoke test and add its full origin to ORIGINS for the dev process.
+
+**Deployment limits** Application state, simulator tasks, sequence recovery and caches are process-local. Hosted instances can diverge and a simulation can stop after the initiating request. For reliable multi-instance operation move simulation execution and event fan-out to durable infrastructure and synchronise graph revisions across instances. See [security notes](docs/security.md).
+
 ## Local development
 
 Use Python 3.12 or 3.13, Node 24, npm and Docker. Start only the database when running the servers separately. The default database URL matches Compose. On Windows activate with `.venv\Scripts\Activate.ps1`.

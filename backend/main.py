@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, text
 
-from .db import Session
+from .db import Session, hosted
 from .events import Input, config, normalize
 from .reports import pdf, report
 from .schema_v1 import Audit, User
@@ -52,10 +52,18 @@ async def lifespan(app):
 
 app = FastAPI(title="Kaalchakra", lifespan=lifespan)
 api = APIRouter(prefix="/v1")
-origins = os.getenv(
-    "ORIGINS",
-    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
-).split(",")
+origins = [
+    value.strip() for value in os.getenv("ORIGINS", "").split(",") if value.strip()
+]
+if not origins and not hosted:
+    origins = [
+        f"http://{host}:{port}"
+        for host in ("localhost", "127.0.0.1")
+        for port in (3000, 5173, 8000)
+    ]
+for key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    if hosted and os.getenv(key):
+        origins.append(f"https://{os.environ[key]}")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -88,7 +96,11 @@ async def invalid(request, exc):
 
 @api.get("/healthz")
 def health():
-    return {"status": "ok", "demo": demo}
+    return {
+        "status": "ok",
+        "demo": demo,
+        "local_demo": demo and not hosted and not os.getenv("ADMIN_PASSWORD"),
+    }
 
 
 @api.get("/preview")

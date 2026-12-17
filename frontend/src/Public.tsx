@@ -28,7 +28,7 @@ function Login() {
   } = useForm<z.infer<typeof schema>>();
   const health = useQuery({
     queryKey: ["health"],
-    queryFn: () => api<{ demo: boolean }>("healthz"),
+    queryFn: () => api<{ local_demo: boolean }>("healthz"),
   });
   return (
     <form
@@ -66,7 +66,7 @@ function Login() {
       <button className="primary" disabled={isSubmitting}>
         Sign in <ArrowRight />
       </button>
-      {health.data?.demo && <p>Local demo defaults · admin / local-demo</p>}
+      {health.data?.local_demo && <p>Local demo defaults · admin / local-demo</p>}
       {health.isError && (
         <button type="button" onClick={() => health.refetch()}>
           Retry backend

@@ -21,7 +21,7 @@ Compose starts PostgreSQL 17 with a named volume, runs Alembic upgrades and star
 
 1. Open Overview and check the demo label, incident count, risk and stream status.
 2. Select Simulator, choose LAB-7-CLONED-BADGE and live, then Run scenario. Pause and resume to inspect the stream. Replay accelerates the same six inputs. Stress schedules events at a tenth of the live delay. Reset archives the run and starts a benign workspace.
-3. Open Threat graph. Full shows the background. Recent includes both decoys. Incident isolates INC-0001. Select a gold correlation edge, expand an event ID, then inspect the raw record and hash. The table is an alternative to the canvas.
+3. Open Threat graph. Full shows the background. Recent includes both decoys. Incident isolates INC-0001. Select a cyan correlation edge, expand an event ID, then inspect the raw record and hash. The table is an alternative to the canvas.
 4. Open Incidents → LAB-7 CLONED BADGE. Review the confidence dimensions, rejected decoys, version and investigator citations. Timeline replays the foreground sequence, compressing idle gaps. Use 1×, 5×, 20×, step buttons or the scrubber.
 5. Expand Predictions for D-9, NAS-RESEARCH-01 and possible repeated contact with 203.0.113.45. Reports downloads PDF, JSON, timeline and SHA-256 manifest files. Admins can review access in Audit.
 

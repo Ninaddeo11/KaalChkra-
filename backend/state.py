@@ -36,6 +36,19 @@ class Workspace:
             self.seq += 1
             self.stream.append(dict(seq=self.seq, ts=now(), type=kind, payload=payload))
 
+    def since(self, cursor: int) -> list[dict]:
+        with lock:
+            if cursor > self.seq or cursor < self.seq - len(self.stream):
+                return [
+                    dict(
+                        seq=self.seq,
+                        ts=now(),
+                        type="incident_update",
+                        payload={"reset": True},
+                    )
+                ]
+            return [msg for msg in self.stream if msg["seq"] > cursor]
+
     def load(self):
         with Session() as db:
             run = db.scalar(select(Run).order_by(Run.id.desc()))
@@ -129,14 +142,15 @@ class Workspace:
     def view(self):
         g = self.graph
         incidents = g["incidents"]
+        background = deque(
+            (e for e in self.records if e["attributes"].get("background")), maxlen=12
+        )
         return dict(
             **g,
             events=[
                 public(e) for e in self.records if not e["attributes"].get("background")
             ]
-            + [public(e) for e in self.records if e["attributes"].get("background")][
-                -12:
-            ],
+            + [public(e) for e in background],
             status=self.status,
             seq=self.seq,
             run=self.run,

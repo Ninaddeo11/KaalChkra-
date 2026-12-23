@@ -10,17 +10,8 @@ import {
   Download,
   X,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import {
-  api,
-  type Data,
-  type Edge,
-  type RecordEvent,
-  short,
-  stamp,
-  fmt,
-  save,
-} from "./api";
+import { type Data, short, stamp, fmt } from "./api";
+import { EdgeInfo, Raw } from "./Evidence";
 cytoscape.use(fcose);
 const shapes = {
   user: "ellipse",
@@ -31,89 +22,7 @@ const shapes = {
   external_endpoint: "triangle",
   incident: "star",
 };
-export function Raw({ id }: { id: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, set] = useState(false);
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) set(true);
-    });
-    observer.observe(ref.current!);
-    return () => observer.disconnect();
-  }, []);
-  const q = useQuery({
-    queryKey: ["event", id],
-    queryFn: () => api<RecordEvent>("events/" + id),
-    enabled: visible,
-    staleTime: 0,
-  });
-  const json = JSON.stringify(q.data, null, 2);
-  return (
-    <div ref={ref}>
-      {q.data ? (
-        <>
-          {"raw_evidence" in q.data && (
-            <div className="row">
-              <button
-                onClick={async () => {
-                  await api("evidence/access?action=copy&resource=" + id, {});
-                  await navigator.clipboard.writeText(json);
-                }}
-              >
-                Copy evidence
-              </button>
-              <button
-                onClick={async () => {
-                  await api("evidence/access?action=json&resource=" + id, {});
-                  save(id + ".json", json);
-                }}
-              >
-                JSON
-              </button>
-            </div>
-          )}
-          <pre>{json}</pre>
-        </>
-      ) : q.error ? (
-        <button onClick={() => q.refetch()}>Retry</button>
-      ) : (
-        "Loading evidence…"
-      )}
-    </div>
-  );
-}
-export function EdgeInfo({ edge: v }: { edge: Edge }) {
-  return (
-    <>
-      <small>
-        {v.incident} • {v.rule_id} v{v.rule_version}
-      </small>
-      <h3>
-        {v.source} → {v.target}
-      </h3>
-      <code>
-        {v.id} · {stamp(v.timestamp)}
-      </code>
-      <p>
-        {v.type} · {fmt(v.confidence)}%{" "}
-        {v.type === "PREDICTED" ? "likelihood" : "confidence"}
-      </p>
-      <p>{v.reason}</p>
-      {Object.entries(v.dimension_scores).map(([k, val]) => (
-        <div key={k}>
-          {k} <meter max="1" value={val} /> {val.toFixed(3)}
-        </div>
-      ))}
-      {v.evidence_ids.map((id) => (
-        <details key={id}>
-          <summary>{id}</summary>
-          <Raw id={id} />
-        </details>
-      ))}
-    </>
-  );
-}
-export function Graph({
+export default function Graph({
   data,
   incident = "",
   timeline = false,
@@ -210,12 +119,12 @@ export function Graph({
           selector: "node",
           style: {
             label: "data(label)",
-            color: "#e8e1d1",
+            color: "#e7f4ff",
             "font-size": 12,
             "font-family": "monospace",
             "text-margin-y": -8,
             "min-zoomed-font-size": 6,
-            "background-color": "#55c7d9",
+            "background-color": "#408add",
             "border-width": 2,
             "border-color": "#b5eafa",
             width: 34,
@@ -228,7 +137,7 @@ export function Graph({
         })),
         {
           selector: "node[risk > 0]",
-          style: { "background-color": "#e3be75", "border-color": "#fff2cb" },
+          style: { "background-color": "#43ecff", "border-color": "#d1fcff" },
         },
         {
           selector: "edge",
@@ -242,26 +151,32 @@ export function Graph({
         },
         {
           selector: 'edge[type="FOLLOWED_BY"]',
-          style: { "line-color": "#e3be75" },
+          style: {
+            "line-color": "#43ecff",
+            "target-arrow-color": "#43ecff",
+            "underlay-color": "#00ccff",
+            "underlay-opacity": 0.16,
+            "underlay-padding": 4,
+          },
         },
         {
           selector: 'edge[type="PREDICTED"],node[?predicted]',
           style: {
             "line-style": "dashed",
-            "line-color": "#648ceb",
-            "background-color": "#648ceb",
+            "line-color": "#948aff",
+            "background-color": "#948aff",
             "border-style": "dashed",
-            "target-arrow-color": "#648ceb",
+            "target-arrow-color": "#948aff",
           },
         },
         {
           selector: ".lit",
           style: {
-            "line-color": "#fff3c9",
-            "border-color": "#fff3c9",
+            "line-color": "#ffffff",
+            "border-color": "#ffffff",
             "border-width": 5,
-            "target-arrow-color": "#fff3c9",
-            "underlay-color": "#e3be75",
+            "target-arrow-color": "#ffffff",
+            "underlay-color": "#43ecff",
             "underlay-opacity": 0.2,
             "underlay-padding": 6,
           },
@@ -509,7 +424,7 @@ export function Graph({
             onClick={() => {
               const a = document.createElement("a");
               a.download = "graph.png";
-              a.href = cy.current!.png({ bg: "#0d111b" });
+              a.href = cy.current!.png({ bg: "#071329" });
               a.click();
             }}
           >
@@ -534,7 +449,7 @@ export function Graph({
           </div>
         )}
         <small>
-          {nodes.length} entities · {edges.length} links · Gold marks incident
+          {nodes.length} entities · {edges.length} links · Cyan marks incident
           involvement · Dashed links are predictions
         </small>
         {(node || edge || selected === "No match") && (

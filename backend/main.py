@@ -41,7 +41,7 @@ from .security import (
     verify,
 )
 from .simulator import lab, noise
-from .state import find, lock, public, state
+from .state import find, lock, now, public, state
 
 
 @asynccontextmanager
@@ -427,25 +427,20 @@ async def stream(ws: WebSocket, since_seq: int = 0):
     except HTTPException:
         return await ws.close(4401)
     await ws.accept()
-    if since_seq > state.seq or (
-        state.stream and since_seq < state.stream[0]["seq"] - 1
-    ):
-        state.publish("incident_update", {"reset": True})
-        since_seq = state.seq - 1
     last = time.monotonic()
     try:
         while True:
-            if time.monotonic() - last >= 15 or last > 0 and since_seq == 0:
+            heartbeat = time.monotonic() - last >= 15
+            if heartbeat:
                 verify(ws.cookies.get("access"))
-                if since_seq > state.seq:
-                    since_seq = 0
-                state.publish("heartbeat", {})
-                last = time.monotonic()
-            with lock:
-                batch = [m for m in state.stream if m["seq"] > since_seq]
-            for msg in batch:
+            for msg in state.since(since_seq):
                 await ws.send_json(msg)
                 since_seq = msg["seq"]
+            if heartbeat:
+                await ws.send_json(
+                    dict(seq=since_seq, ts=now(), type="heartbeat", payload={})
+                )
+                last = time.monotonic()
             try:
                 if (await asyncio.wait_for(ws.receive(), 0.3))[
                     "type"

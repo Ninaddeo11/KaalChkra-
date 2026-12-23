@@ -15,7 +15,14 @@ The original repository tracked only README.md. Python 3.13, Node 24, uv and Doc
 7. Presentation — frontend/src/Chakra.tsx, Public.tsx, ShlokaExperience.tsx, style.css and Fontsource assets provide responsive presentation and sound preference controls.
 8. Validation — backend/tests, frontend/src/Views.test.tsx, tests/e2e and .github/workflows/ci.yml added. Original README expanded into a setup and demo guide.
 
-## Local verification
+## Phase 9 in progress
+
+- Graph rendering loads on demand. The simulator, incident detail, graph and timeline screens load the graph bundle. Overview does not require it.
+- Workspace snapshots select the last 12 background events before hashing their evidence. Foreground events remain unchanged.
+- WebSocket replay checks the cursor on each batch. A slow reader can recover via a snapshot without triggering a refresh for other clients. This remains a single-process stream.
+- Local verification used an isolated SQLite database, Alembic, 9 backend tests, 4 frontend tests and 4 Chrome end-to-end tests. PostgreSQL and multi-instance recovery still need separate validation.
+
+## Earlier local verification
 
 - Docker Compose build and startup passed. PostgreSQL readiness, Alembic upgrade and alembic check passed. Restart restored stored events.
 - pytest and Hypothesis passed 8 tests. Ruff and mypy passed. Unit and API test isolation uses SQLite.

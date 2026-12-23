@@ -1,8 +1,5 @@
 import os
 
-os.environ["DATABASE_URL"] = "sqlite:////tmp/kaal-test.db"
-os.environ["DEMO"] = "true"
-os.environ["ADMIN_PASSWORD"] = "local-demo"
 import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given
@@ -76,10 +73,10 @@ def test_input():
 
 
 def test_api():
-    assert engine.url.database == "/tmp/kaal-test.db"
-    Base.metadata.drop_all(engine)
+    assert engine.url.database == os.environ["DATABASE_URL"].removeprefix("sqlite:///")
     Base.metadata.create_all(engine)
     with TestClient(app) as client:
+        assert client.get("/v1/readyz").json()["status"] == "ok"
         assert client.get("/v1/graph").status_code == 401
 
         def login(name):
@@ -97,6 +94,8 @@ def test_api():
         )
         with client.websocket_connect("/v1/stream") as ws:
             assert ws.receive_json()["seq"] > 0
+        with client.websocket_connect("/v1/stream?since_seq=999999") as ws:
+            assert ws.receive_json()["payload"] == {"reset": True}
         for fmt in ["pdf", "json", "manifest"]:
             res = client.get("/v1/reports/INC-0001/export?format=" + fmt)
             assert res.status_code == 200
@@ -121,3 +120,17 @@ def test_api():
         assert client.get("/v1/audit").status_code == 403
         assert client.post("/v1/simulator/reset").status_code == 403
         assert client.get("/v1/reports/INC-0001/export").status_code == 403
+
+
+def test_stream_overflow():
+    from backend.state import Workspace
+
+    workspace = Workspace()
+    for _ in range(257):
+        workspace.publish("incident_update", {})
+    assert workspace.since(0)[0]["payload"] == {"reset": True}
+    assert len(workspace.since(1)) == 256
+    assert workspace.since(256)[0]["seq"] == 257
+    assert workspace.since(257) == []
+    assert workspace.since(300)[0]["seq"] == 257
+    assert workspace.seq == 257

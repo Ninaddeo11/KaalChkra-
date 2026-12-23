@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,8 +20,10 @@ import {
   type Profile,
   type RecordEvent,
 } from "./api";
-import { EdgeInfo, Graph, Raw } from "./Graph";
+import { EdgeInfo, Raw } from "./Evidence";
 import ShlokaExperience from "./ShlokaExperience";
+
+const Graph = lazy(() => import("./Graph"));
 type Props = { data: Data; user: Profile; incident: string; page: string };
 function Cases({ data }: { data: Data }) {
   const [q, set] = useState("");
@@ -112,12 +114,12 @@ function Overview({ data: d }: Props) {
             <AreaChart data={chart}>
               <XAxis dataKey="hour" fontSize={11} />
               <YAxis width={35} />
-              <Tooltip contentStyle={{ background: "#121927" }} />
+              <Tooltip contentStyle={{ background: "#0b1c34" }} />
               <Area
                 type="monotone"
                 dataKey="count"
-                stroke="#55c7d9"
-                fill="#55c7d935"
+                stroke="#55bbff"
+                fill="#55bbff35"
               />
             </AreaChart>
           </ResponsiveContainer>

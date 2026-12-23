@@ -36,7 +36,7 @@ export function Chakra({ small = false }: { small?: boolean }) {
               fillOpacity=".78"
               strokeWidth="1.6"
             />
-            <path d="M-14 -199 L8 -233 0 -199" fill="#543915" />
+            <path d="M-14 -199 L8 -233 0 -199" fill="#075387" />
             <path
               d="M0 -180 Q-2 -132 -23 -107 Q0 -125 0 -180 Q2 -132 23 -107 Q0 -125 0 -180"
               fill="currentColor"
@@ -94,7 +94,7 @@ export function Sky() {
           cx={(Math.sin(i * 427) * 0.5 + 0.5) * 100 + "%"}
           cy={((i * 37.126) % 100) + "%"}
           r={i % 19 ? 0.7 : 1.5}
-          fill={i % 3 ? "#eee2bf" : "#93c6f8"}
+          fill={i % 3 ? "#aeefff" : "#639fff"}
           opacity={0.12 + (i % 6) * 0.105}
         />
       ))}

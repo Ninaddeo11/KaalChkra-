@@ -31,7 +31,7 @@ import {
   LogOut,
   Search,
 } from "lucide-react";
-import { Brand, Chakra } from "./Chakra";
+import { Brand, Mark } from "./Trace";
 import { Public } from "./Public";
 import { lazy, Suspense } from "react";
 const Views = lazy(async () => ({ default: (await import("./Views")).Views }));
@@ -80,7 +80,7 @@ function Workspace() {
   if (!data || !user)
     return (
       <div className="loading">
-        <Chakra small />
+        <Mark />
         Loading workspace…
       </div>
     );
@@ -159,7 +159,7 @@ function Workspace() {
         ))}
       </aside>
       <main>
-        <small lang="sa">समय साक्षी है। सत्य प्रकट होगा।</small>
+        <small>THREAT INTELLIGENCE</small>
         <h1>
           {page === "overview"
             ? "Temporal Intelligence Command Centre"
@@ -167,7 +167,7 @@ function Workspace() {
               ? "Temporal threat graph"
               : page}
         </h1>
-        <Suspense fallback={<Chakra small />}>
+        <Suspense fallback={<Mark />}>
           <Views
             key={loc.pathname + loc.search}
             page={page}

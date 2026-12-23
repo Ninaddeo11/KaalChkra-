@@ -20,7 +20,7 @@ const shapes = {
   device: "roundrectangle",
   network_asset: "hexagon",
   external_endpoint: "triangle",
-  incident: "star",
+  incident: "octagon",
 };
 export default function Graph({
   data,

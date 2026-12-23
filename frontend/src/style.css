@@ -167,18 +167,16 @@ header {
   background: #040b1990;
 }
 .brand {
-  font:
-    600 19px Georgia,
-    serif;
-  letter-spacing: 0.17em;
-  color: var(--accent);
-  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 19px "Space Grotesk Variable", sans-serif;
+  letter-spacing: 0.12em;
 }
 .seal {
-  width: 50px;
-  height: 50px;
+  width: 30px;
+  height: 30px;
   color: var(--accent);
-  margin: -5px;
 }
 .primary,
 .outline {
@@ -206,11 +204,6 @@ header {
     linear-gradient(90deg, #49cfff08 1px, transparent 1px) 0 0/56px 56px,
     radial-gradient(ellipse 60% 37% at 80% 19%, #083564 0%, transparent 85%),
     linear-gradient(145deg, #030918, #07162e 60%, #040b19);
-}
-.sky {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 .public nav {
   margin-left: auto;
@@ -241,8 +234,7 @@ header {
   color: var(--accent);
   letter-spacing: 0.16em;
 }
-.kicker:before,
-.inscription:before {
+.kicker:before {
   content: "";
   width: 40px;
   display: inline-block;
@@ -251,13 +243,13 @@ header {
 }
 .hero h1 {
   font:
-    400 clamp(46px, 5.45vw, 107px)/1.08 Georgia,
-    serif;
+    650 clamp(40px, 5vw, 100px)/1.06 "Space Grotesk Variable", sans-serif;
   letter-spacing: -0.046em;
   margin: 30px 0 22px;
   color: #f0f9ff;
 }
 em {
+  font-style: normal;
   color: var(--accent);
 }
 .hero p {
@@ -270,66 +262,17 @@ em {
   margin: 34px 0 44px;
   gap: 28px;
 }
-.inscription,
-.sanskrit,
-.ribbon span,
-[lang="sa"] {
+.sanskrit, [lang="sa"] {
   font-family: "Noto Sans Devanagari Variable", sans-serif;
   color: var(--accent);
 }
-.inscription {
-  font-size: 19px;
-  opacity: 0.85;
-}
-.inscription:before {
-  margin-right: 16px;
-}
-.cosmos {
-  position: relative;
-  color: var(--accent);
-  background: radial-gradient(
-    circle,
-    #00eaff4a,
-    transparent 11%,
-    #07367444 24%,
-    #008aff19 44%,
-    transparent 66%
-  );
-}
-.wheel {
+.trace {
+  display: block;
   width: 100%;
-  filter: drop-shadow(0 0 6px #00dfff60);
-  color: var(--accent);
+  font-family: "JetBrains Mono", monospace;
 }
-.rotate {
-  animation: turn 160s linear infinite;
-}
-.flare {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 42%;
-  height: 2px;
-  transform: translate(-50%, -50%);
-  background: linear-gradient(90deg, transparent, #8dfaff, transparent);
-}
-.flare:after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  width: 18px;
-  height: 18px;
-  transform: translate(-50%, -50%);
-  border-radius: 100%;
-  background: #efffff;
-  box-shadow:
-    0 0 25px 10px #38eeff,
-    0 0 65px 27px #009fff88;
-}
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
-  }
+.route {
+  filter: drop-shadow(0 0 5px #00cbff);
 }
 .ribbon {
   border-block: 1px solid #27dfff33;
@@ -337,19 +280,9 @@ em {
   min-height: 89px;
   justify-content: center;
   color: #a3c7e6;
-  font: italic 17px Georgia;
+  font: 14px "JetBrains Mono", monospace;
   padding: 20px;
   text-align: center;
-}
-.ribbon i {
-  width: 7px;
-  height: 7px;
-  transform: rotate(45deg);
-  background: var(--signal);
-}
-.ribbon span {
-  font-size: 25px;
-  font-style: normal;
 }
 #platform {
   width: 86%;
@@ -403,17 +336,6 @@ em {
   min-height: calc(100svh - 76px);
   gap: 8%;
   text-align: center;
-}
-.water {
-  position: absolute;
-  width: 50%;
-  opacity: 0.09;
-  z-index: -1;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.signin {
-  isolation: isolate;
 }
 .panel {
   background: linear-gradient(130deg, #0d223e, #08152b);
@@ -678,30 +600,21 @@ summary {
   .hero {
     padding: 50px 0 20px;
   }
-  .cosmos {
-    width: 90%;
-    margin: auto;
+  .signin .trace {
+    display: none;
   }
   .kicker {
     font-size: 10px;
   }
-  .inscription {
-    font-size: 16px;
-  }
   .ribbon {
-    font-size: 15px;
-    gap: 10px;
-  }
-  .ribbon span,
-  .ribbon i {
-    display: none;
+    font-size: 12px;
   }
   .brand {
     font-size: 13px;
     letter-spacing: 0.08em;
   }
   .seal {
-    width: 39px;
+    width: 24px;
   }
   .public header {
     padding: 0 4%;
@@ -724,9 +637,6 @@ summary {
   .markers {
     width: max-content;
     min-width: 100%;
-  }
-  .water {
-    width: 100%;
   }
   .hero .row {
     margin: 22px 0;

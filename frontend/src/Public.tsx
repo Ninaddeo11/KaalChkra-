@@ -10,9 +10,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Chakra, Brand, Sky } from "./Chakra";
+import { Trace, Brand } from "./Trace";
 import { api } from "./api";
-import ShlokaExperience from "./ShlokaExperience";
 const schema = z.object({
   username: z.string().min(1),
   password: z.string().min(8),
@@ -97,7 +96,6 @@ export function Public() {
     home = path === "/";
   return (
     <div className="public">
-      <Sky />
       <header>
         <Link to="/">
           <Brand />
@@ -112,13 +110,7 @@ export function Public() {
       </header>
       {login ? (
         <main className="signin">
-          <div>
-            <div className="water">
-              <Chakra />
-            </div>
-            <ShlokaExperience />
-            <a href="#access">Skip intro ↓</a>
-          </div>
+          <Trace />
           <div id="access">
             <Login />
           </div>
@@ -135,9 +127,9 @@ export function Public() {
               <h1>
                 {home ? (
                   <>
-                    Where time
+                    Trace threats
                     <br />
-                    <em>reveals every trace.</em>
+                    <em>across systems.</em>
                   </>
                 ) : path === "/about" ? (
                   "The platform"
@@ -156,21 +148,11 @@ export function Public() {
                 </Link>
                 <a href="#platform">Explore platform ↓</a>
               </div>
-              <div className="inscription" lang="sa">
-                समय साक्षी है। सत्य प्रकट होगा।
-              </div>
             </motion.div>
-            <div className="cosmos">
-              <Chakra />
-              <div className="flare" />
-            </div>
+            <Trace />
           </main>
           <div className="ribbon">
-            <span>कालचक्र</span>
-            <i />
-            Every action leaves a trace. Every trace reveals a connection. Every
-            connection tells a story.
-            <i />
+            <Network aria-hidden /> Physical access / Identity / Network traffic
           </div>
           <section id="platform">
             <small>INVESTIGATION WORKFLOW</small>
@@ -209,7 +191,6 @@ export function Public() {
                 Cytoscape investigation workspace.
               </p>
             </div>
-            <ShlokaExperience />
           </section>
         </>
       )}

@@ -1,0 +1,9 @@
+name: APPROVED-BACKUP
+title: Approved offsite backup (control)
+kind: control
+summary: A backup server sends two large scheduled uploads to the offsite provider. The volume is anomalous but the pair is rejected as a decoy and no incident forms.
+start: {day: 1, time: '02:00', jitter: 1800}
+expected: {incident: false, decoys_rejected: true}
+events:
+  - [0, network, network_asset, BACKUP-01, flow, 198.51.100.200, {mac: '02:42:41:00:00:01', protocol: TLS, asn: AS64501, outbound_mb: 4200, z: {outbound: 3.0}, decoy: 'Scheduled offsite backup'}]
+  - [240, network, network_asset, BACKUP-01, flow, 198.51.100.200, {mac: '02:42:41:00:00:01', protocol: TLS, asn: AS64501, outbound_mb: 3900, z: {outbound: 3.0}, decoy: 'Scheduled offsite backup'}]

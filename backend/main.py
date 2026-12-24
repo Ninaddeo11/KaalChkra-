@@ -18,13 +18,19 @@ from fastapi import (
     Response,
     WebSocket,
 )
+from fastapi import (
+    Path as PathParam,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, text
 
+from . import scenarios
 from .db import Session, hosted
 from .events import Input, config, normalize
+from .live import CFG as LIVE
+from .live import Live
 from .reports import pdf, report
 from .schema_v1 import Audit, User
 from .scoring import c, r
@@ -369,8 +375,8 @@ def export(
     )
 
 
-async def simulate(run, mode):
-    for e in lab():
+async def simulate(run, mode, events):
+    for e in events:
         await asyncio.sleep({"live": 4, "stress": 0.4, "replay": 0.18}[mode])
         while run == state.run and state.status == "Paused":
             await asyncio.sleep(0.1)
@@ -385,23 +391,88 @@ async def simulate(run, mode):
 tasks: set = set()
 
 
+@api.get("/simulator/scenarios")
+def scenario_list(u=require("Analyst")):
+    return [scenarios.public(v) for v in scenarios.catalogue().values()]
+
+
 @api.post("/simulator/scenarios/{name}/run")
 async def start(
-    name: Literal["LAB-7-CLONED-BADGE", "benign"],
+    name: str = PathParam(pattern=r"^[A-Za-z0-9-]{1,64}$"),
     mode: Literal["live", "stress", "replay"] = "replay",
-    seed: int = 7,
+    seed: int = Query(7, ge=0, le=1_000_000),
     u=require("Analyst"),
 ):
     if not demo:
         raise HTTPException(403, "Demo only")
+    if name != "benign" and name not in scenarios.catalogue():
+        raise HTTPException(404, "Unknown scenario")
+    try:
+        events = [] if name == "benign" else scenarios.events(name, seed)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
     state.replace(list(noise(seed)))
-    state.status = "Running" if name != "benign" else "Complete"
-    if state.status == "Running":
-        task = asyncio.create_task(simulate(state.run, mode))
+    state.status = "Running" if events else "Complete"
+    if events:
+        task = asyncio.create_task(simulate(state.run, mode, events))
         tasks.add(task)
         task.add_done_callback(tasks.discard)
-    audit(u.id, "simulate", name)
-    return {"status": state.status}
+    audit(u.id, "simulate", f"{name} seed={seed}")
+    return {
+        "status": state.status,
+        "scenario": name,
+        "seed": seed,
+        "events": len(events),
+    }
+
+
+runners: dict = {}
+
+
+@api.post("/simulator/live")
+async def live_start(
+    seed: int = Query(7, ge=0, le=1_000_000),
+    warp: int | None = None,
+    u=require("Analyst"),
+):
+    if not demo:
+        raise HTTPException(403, "Demo only")
+    try:
+        runner = Live(seed, warp)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    state.replace(
+        [], info={"live": True, "retain_hours": LIVE["retain_hours"], "seed": seed}
+    )
+    state.status = "Running"
+    state.clock, state.live = runner.info()["clock"], runner.info()
+    state.publish("incident_update", {"status": state.status})
+    runners["current"] = runner
+    task = asyncio.create_task(runner.run(state, state.run))
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+    audit(u.id, "simulate", f"continuous seed={seed} warp={runner.warp}")
+    return {
+        "status": state.status,
+        "seed": seed,
+        "warp": runner.warp,
+        "clock": state.clock,
+    }
+
+
+@api.post("/simulator/live/warp")
+async def live_warp(value: int, u=require("Analyst")):
+    runner = runners.get("current")
+    if not demo:
+        raise HTTPException(403, "Demo only")
+    if runner is None or state.live is None:
+        raise HTTPException(409, "No continuous run")
+    if value not in LIVE["warps"]:
+        raise HTTPException(422, f"warp must be one of {LIVE['warps']}")
+    runner.warp = value
+    state.live = runner.info()
+    audit(u.id, "warp", str(value))
+    return {"warp": value}
 
 
 @api.post("/simulator/{action}")

@@ -1,0 +1,17 @@
+name: BRUTE-FORCE-LOGIN
+title: Password guessing then success
+kind: attack
+summary: An unregistered device fails six logins to one account on a sensitive server within two minutes, then succeeds and uploads 1.2 GB through the proxy under that account.
+roles:
+  victim: {}
+start: {day: 1, time: '01:50', jitter: 5400}
+expected: {incident: true, band: High, rules: [P-03]}
+events:
+  - [0, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 1.5}}]
+  - [21, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 2.0}}]
+  - [43, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 2.5}}]
+  - [66, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 3.0}}]
+  - [92, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 3.5}}]
+  - [119, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 3.5}}]
+  - [150, identity, user, '{victim.user}', login, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 3.5}}]
+  - [400, network, device, '{rogue}', flow, '{external}', {mac: '{rogue_mac}', randomized: true, user_id: '{victim.user}', protocol: TLS, outbound_mb: 1200, z: {outbound: 3.5}}]

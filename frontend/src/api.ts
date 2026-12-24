@@ -27,6 +27,19 @@ export type Edge = {
   incident: string;
   evidence_ids: string[];
 };
+export type Scenario = {
+  name: string;
+  title: string;
+  kind: "attack" | "control";
+  summary: string;
+  events: number;
+  expected: {
+    incident?: boolean;
+    band?: string;
+    rules?: string[];
+    decoys_rejected?: boolean;
+  };
+};
 export type Incident = {
   id: string;
   title: string;
@@ -63,6 +76,25 @@ export type Data = {
   status: string;
   seq: number;
   run: string;
+  clock?: string | null;
+  live?: Live | null;
+};
+export type Live = {
+  warp: number;
+  warps: number[];
+  seed: number;
+  clock: string;
+  retain_hours: number;
+  close_after_minutes: number;
+  upcoming: number;
+  injected: {
+    name: string;
+    title: string;
+    kind: string;
+    seed: number;
+    at: string;
+    events: number;
+  }[];
 };
 export const useUI = create<{
   online: boolean;

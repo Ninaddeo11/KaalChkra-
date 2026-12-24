@@ -17,7 +17,23 @@ test("LAB-7 investigation", async ({ page }) => {
   const go = async (name: string) =>
     page.locator(".sidebar").getByTitle(name, { exact: true }).click();
   await go("simulator");
+  // The previous run may already show Complete: wait for this run to start
+  // and finish on the server before reading the page.
+  const started = page.waitForResponse(
+    (r) => r.url().includes("/run?") && r.request().method() === "POST",
+  );
   await page.getByText("Run scenario").click();
+  const run = await (await started).json();
+  await expect
+    .poll(
+      async () => {
+        const w = await (await page.request.get("/v1/workspace")).json();
+        return w.status === "Complete" && w.run;
+      },
+      { timeout: 20000 },
+    )
+    .toBeTruthy();
+  expect(run.scenario).toBe("LAB-7-CLONED-BADGE");
   await expect(page.getByText("Complete • Synthetic activity")).toBeVisible({
     timeout: 20000,
   });

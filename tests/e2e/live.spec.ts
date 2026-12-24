@@ -14,8 +14,9 @@ test("live pause, resume and full graph", async ({ page }) => {
   await page.getByRole("button", {name:"resume",exact:true}).click();
   await expect(page.getByText("Complete • Synthetic activity")).toBeVisible({ timeout: 40000 });
   await page.getByTitle("graph",{exact:true}).click();
+  await expect(page.getByRole("heading", { name: "Temporal threat graph" })).toBeVisible();
   await page.getByLabel("Scope").selectOption("Full");
-  await expect(page.getByText(/514 entities/)).toBeVisible();
+  await expect(page.getByText(/665 entities/)).toBeVisible();
   await page.getByLabel("Scope").selectOption("Incident");
   await page.getByLabel("Predicted", {exact:false}).uncheck();
   await page.getByLabel("Find node").fill("D-7");

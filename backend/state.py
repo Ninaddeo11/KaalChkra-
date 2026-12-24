@@ -1,5 +1,5 @@
 from collections import deque
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from threading import RLock
 from uuid import uuid4
 
@@ -25,6 +25,11 @@ class Workspace:
     run = ""
     status = "Idle"
     seq = 0
+    # Continuous mode: simulated clock (ISO), live runner info, minutes of
+    # silence after which an incident closes.
+    clock: str | None = None
+    live: dict | None = None
+    close_after = 120
 
     def __init__(self) -> None:
         self.stream: deque = deque(maxlen=256)
@@ -54,29 +59,90 @@ class Workspace:
             run = db.scalar(select(Run).order_by(Run.id.desc()))
             if run and run.info["demo"] == demo:
                 self.run = run.id
-                self.records = list(
-                    db.scalars(
-                        select(Event.info)
+                query = select(Event.info).where(Event.run == self.run)
+                if run.info.get("retain_hours"):
+                    last = db.scalar(
+                        select(Event.timestamp)
                         .where(Event.run == self.run)
-                        .order_by(Event.timestamp)
+                        .order_by(Event.timestamp.desc())
                     )
-                )
+                    if last:
+                        keep = last - timedelta(hours=run.info["retain_hours"])
+                        query = query.where(Event.timestamp >= keep)
+                self.records = list(db.scalars(query.order_by(Event.timestamp)))
                 self.graph = self.store.snapshot(self.records)
                 self.status = "Restored"
                 return
         self.replace([*noise(), *lab()] if demo else [])
 
-    def replace(self, events):
+    def replace(self, events, info=None):
         with lock:
-            self.ingest(events, True)
+            self.clock = self.live = None
+            self.ingest(events, True, info=info)
 
-    def ingest(self, events, reset=False):
+    def close(self, g):
+        """Mark incidents Closed after close_after minutes of simulated silence."""
+        if not self.clock:
+            return False
+        limit = (
+            datetime.fromisoformat(self.clock) - timedelta(minutes=self.close_after)
+        ).isoformat()
+        changed = False
+        for inc in g["incidents"]:
+            status = "Closed" if inc["created"] < limit else "Active"
+            changed |= inc["status"] != status
+            inc["status"] = status
+        return changed
+
+    def advance(self, clock, events, keep_after=None, live=None, run=None):
+        """Continuous mode tick: move the clock, ingest due events, close quiet incidents.
+
+        run names the continuous run that produced the tick. A tick that arrives
+        after another run has replaced it is dropped, so it can never prune or
+        add to the new run.
+        """
+        with lock:
+            if run is not None and run != self.run:
+                return 0
+            if live is not None:
+                self.live = live
+            self.clock = clock
+            count = 0
+            if events or (
+                keep_after
+                and self.records
+                and self.records[0]["timestamp"] < keep_after
+            ):
+                count = self.ingest(events, keep_after=keep_after)
+            incidents = [dict(i) for i in self.graph.get("incidents", [])]
+            if self.close({"incidents": incidents}):
+                self.graph = self.graph | {"incidents": incidents}
+                self.publish(
+                    "incident_update", dict(items=incidents, removed=[], reset=False)
+                )
+            return count
+
+    def ingest(self, events, reset=False, info=None, keep_after=None):
         with lock, Session.begin() as db:
             run = now() + str(uuid4()) if reset else self.run
             if reset:
-                db.add(Run(id=run, info={"demo": demo}))
+                db.add(Run(id=run, info={"demo": demo} | (info or {})))
                 db.flush()
             existing = [] if reset else self.records
+            if keep_after:
+                # Drop old events, but keep an incident whole until its last
+                # event leaves the window, so closed incidents do not shrink.
+                held = {
+                    e
+                    for i in self.graph.get("incidents", [])
+                    if i["created"] >= keep_after
+                    for e in i["events"]
+                }
+                existing = [
+                    v
+                    for v in existing
+                    if v["timestamp"] >= keep_after or v["event_id"] in held
+                ]
             seen = {v["event_id"]: v for v in existing}
             fresh = []
             for v in events:
@@ -95,10 +161,11 @@ class Workspace:
                         info=v,
                     )
                 )
-            if not fresh and not reset:
+            if not fresh and not reset and len(existing) == len(self.records):
                 return 0
             records = sorted(seen.values(), key=lambda v: v["timestamp"])
             g = self.store.snapshot(records)
+            self.close(g)
             for inc in g["incidents"]:
                 version = run + inc["id"] + inc["version"]
                 if not db.get(Incident, version):
@@ -154,9 +221,11 @@ class Workspace:
             status=self.status,
             seq=self.seq,
             run=self.run,
+            live=self.live,
+            clock=self.clock,
             metrics={
                 "Total events": len(self.records),
-                "Active incidents": len(incidents),
+                "Active incidents": sum(i["status"] == "Active" for i in incidents),
                 "Critical threats": sum(i["band"] == "Critical" for i in incidents),
                 "Avg. confidence": round(
                     sum(i["confidence"] for i in incidents) / max(1, len(incidents)), 1

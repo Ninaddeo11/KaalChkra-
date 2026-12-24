@@ -1,0 +1,79 @@
+# Synthetic organisation generated at startup and merged under config/topology.yaml.
+# Hand-written topology entries always win, so the LAB-7 fixture never changes.
+# WORLD_SEED and WORLD_USERS override seed and users; WORLD_ENABLED=false turns it off.
+enabled: true
+seed: 7
+users: 200
+lead_share: 0.1
+departments:
+  research:
+    code: RES
+    share: 0.30
+    vlan: 10
+    doors: [D-3]
+    common_doors: 1
+    sensitivity: 2
+    secure: {zone: Research Cold Store, sensitivity: 4}
+    assets: [3, 4]
+    outbound_mb: [40, 120]
+  engineering:
+    code: ENG
+    share: 0.25
+    vlan: 40
+    common_doors: 2
+    sensitivity: 2
+    secure: {zone: Hardware Lab, sensitivity: 3}
+    assets: [3, 3, 2]
+    outbound_mb: [60, 250]
+  operations:
+    code: OPS
+    share: 0.15
+    vlan: 60
+    common_doors: 2
+    sensitivity: 2
+    assets: [2, 3]
+    outbound_mb: [20, 80]
+  finance:
+    code: FIN
+    share: 0.12
+    vlan: 50
+    common_doors: 1
+    sensitivity: 3
+    secure: {zone: Finance Records, sensitivity: 4}
+    assets: [5, 4]
+    outbound_mb: [10, 40]
+  administration:
+    code: ADM
+    share: 0.10
+    vlan: 70
+    common_doors: 1
+    sensitivity: 1
+    assets: [2]
+    outbound_mb: [10, 50]
+  security:
+    code: SEC
+    share: 0.08
+    vlan: 80
+    common_doors: 1
+    sensitivity: 3
+    shift: night
+    patrol: true
+    secure: {zone: Security Office, sensitivity: 4}
+    assets: [3]
+    outbound_mb: [5, 30]
+background:
+  start: '2026-01-06'
+  days: 1
+  absence: 0.04
+  weekend_attendance: 0.05
+  lunch: 0.4
+  anomalies: 6
+live:
+  warp: 60
+  warps: [1, 10, 60, 300]
+  start_time: '07:45'
+  tick_seconds: 2
+  scenarios_per_day: 2
+  control_share: 0.25
+  retain_hours: 12
+  close_after_minutes: 120

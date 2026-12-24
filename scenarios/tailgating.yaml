@@ -1,0 +1,14 @@
+name: TAILGATING
+title: Tailgating into a secure room
+kind: attack
+summary: A staff member without secure-room access is denied at the door, follows an authorised lead inside seconds later, then their laptop joins from a secure-room port and sends data out.
+roles:
+  victim: {secure: true, title: staff}
+  lead: {same: victim, title: lead, fallback: {credential: C-FACILITIES}}
+start: {day: 1, time: '00:40', jitter: 5400}
+expected: {incident: true, band: High, rules: [P-03], decoys_rejected: true}
+events:
+  - [0, physical, credential, '{victim.credential}', door_denied, '{victim.secure}', {associated_device: '{victim.device}', z: {presence: 2.5}}]
+  - [14, physical, credential, '{lead.credential}', door_open, '{victim.secure}', {decoy: 'Authorised lead • valid badge'}]
+  - [210, network, device, '{victim.device}', vlan_join, 'VLAN-{victim.vlan}', {switch: '{victim.switch}', vlan: '{victim.vlan}', port: 7, fingerprint: changed, z: {port: 3.0}}]
+  - [520, network, device, '{victim.device}', flow, '{external}', {protocol: TLS, outbound_mb: 900, z: {outbound: 3.5}}]

@@ -1,0 +1,14 @@
+name: BENIGN-LATE-WORKER
+title: Late worker (control)
+kind: control
+summary: A staff member stays until about 23:00 using only their usual door, VLAN and small uploads. Nothing should correlate.
+roles:
+  victim: {}
+start: {day: 0, time: '21:30', jitter: 1800}
+expected: {incident: false}
+events:
+  - [0, physical, credential, '{victim.credential}', door_open, '{victim.door}', {}]
+  - [420, identity, user, '{victim.user}', login, '{victim.asset}', {}]
+  - [900, network, device, '{victim.device}', flow, 198.51.100.12, {protocol: TLS, outbound_mb: 6}]
+  - [1800, network, device, '{victim.device}', flow, 198.51.100.15, {protocol: TLS, outbound_mb: 4}]
+  - [2700, physical, credential, '{victim.credential}', badge_tap, Main Gate, {direction: exit}]

@@ -1,0 +1,16 @@
+name: LATERAL-MOVEMENT
+title: Compromised laptop moves across VLANs
+kind: attack
+summary: A compromised laptop joins two other departments' VLANs, logs into their most critical servers and sends data out.
+roles:
+  victim: {}
+  first: {different: [victim]}
+  second: {different: [victim, first]}
+start: {day: 1, time: '01:10', jitter: 5400}
+expected: {incident: true, band: High, rules: [P-02, P-04]}
+events:
+  - [0, network, device, '{victim.device}', vlan_join, 'VLAN-{first.vlan}', {vlan: '{first.vlan}', switch: '{first.switch}', compromised: true, role: '{victim.department}', z: {vlan: 3.0}}]
+  - [140, identity, user, '{victim.user}', login, '{first.asset}', {mac: '{victim.mac}', compromised: true, role: '{victim.department}'}]
+  - [330, network, device, '{victim.device}', vlan_join, 'VLAN-{second.vlan}', {vlan: '{second.vlan}', switch: '{second.switch}', compromised: true, role: '{victim.department}', z: {vlan: 3.0}}]
+  - [470, identity, user, '{victim.user}', login, '{second.asset}', {mac: '{victim.mac}', compromised: true, role: '{victim.department}'}]
+  - [690, network, device, '{victim.device}', flow, '{external}', {protocol: TLS, outbound_mb: 400, compromised: true, role: '{victim.department}', z: {outbound: 3.0}}]

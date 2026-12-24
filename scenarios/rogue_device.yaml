@@ -1,0 +1,13 @@
+name: ROGUE-DEVICE
+title: Unregistered device with a staff login
+kind: attack
+summary: A device with a randomised MAC authenticates to the network with a staff member's login, joins their VLAN, signs into their department's top server and uploads data.
+roles:
+  victim: {}
+start: {day: 1, time: '02:30', jitter: 5400}
+expected: {incident: true, band: Medium}
+events:
+  - [0, network, device, '{rogue}', dhcp_lease, 'DHCP-{victim.code}', {mac: '{rogue_mac}', randomized: true, user_id: '{victim.user}', vlan: '{victim.vlan}', switch: '{victim.switch}', lease_seconds: 3600, z: {device: 3.0}}]
+  - [60, network, device, '{rogue}', vlan_join, 'VLAN-{victim.vlan}', {mac: '{rogue_mac}', randomized: true, user_id: '{victim.user}', vlan: '{victim.vlan}', switch: '{victim.switch}', z: {device: 3.0}}]
+  - [200, identity, user, '{victim.user}', login, '{victim.asset}', {mac: '{rogue_mac}', randomized: true}]
+  - [380, network, device, '{rogue}', flow, '{external}', {mac: '{rogue_mac}', randomized: true, user_id: '{victim.user}', protocol: TLS, outbound_mb: 250, z: {outbound: 2.0}}]

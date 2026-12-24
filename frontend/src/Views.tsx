@@ -19,6 +19,7 @@ import {
   type Incident,
   type Profile,
   type RecordEvent,
+  type Scenario,
 } from "./api";
 import { EdgeInfo, Raw } from "./Evidence";
 import ShlokaExperience from "./ShlokaExperience";
@@ -160,7 +161,12 @@ function Feed({ data }: { data: Data }) {
     <section className="panel">
       <h3>Recent security events</h3>
       {[...data.events]
-        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+        .sort(
+          (a, b) =>
+            Number(!!a.attributes.background) -
+              Number(!!b.attributes.background) ||
+            b.timestamp.localeCompare(a.timestamp),
+        )
         .slice(0, 8)
         .map((e) => (
           <Link
@@ -444,9 +450,19 @@ function Explorer({ data, page, user }: Props) {
 function Simulator({ data: d, user }: Props) {
   const [mode, set] = useState("replay"),
     [scenario, choose] = useState("LAB-7-CLONED-BADGE"),
+    [seed, reseed] = useState(7),
+    [warp, rewarp] = useState(60),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
   const qc = useQueryClient();
+  const library = useQuery({
+    queryKey: ["scenarios"],
+    queryFn: () => api<Scenario[]>("simulator/scenarios"),
+    enabled: user.role !== "Viewer" && user.demo,
+  });
+  const spec = library.data?.find((s) => s.name === scenario);
+  const continuous = mode === "continuous";
+  const live = d.live;
   async function action(k: string) {
     wait(true);
     fail("");
@@ -465,29 +481,100 @@ function Simulator({ data: d, user }: Props) {
       <article className="panel">
         <h3>{d.status} • Synthetic activity</h3>
         <p>
-          {scenario === "benign"
-            ? "Seeded identity traffic."
-            : "Investigate a late-night access anomaly, a VLAN change and an outbound TLS transfer among two decoys."}{" "}
+          {continuous
+            ? "A simulated clock runs without stopping: daily routines for every generated user, with a few library scenarios each simulated day at their usual time. Incidents close after a quiet spell and old events roll off."
+            : scenario === "benign"
+              ? "Routine background activity for every generated user, with no attack."
+              : (spec?.summary ?? "")}{" "}
           Starting a run archives the current workspace.
         </p>
+        {spec && !continuous && (
+          <p>
+            <small>
+              {spec.kind === "control" ? "Control" : "Attack"} · {spec.events}{" "}
+              events · expected:{" "}
+              {spec.expected.incident
+                ? `incident, ${spec.expected.band ?? "any"} band or higher`
+                : "no incident"}
+              {spec.expected.rules?.length
+                ? ` · predictions ${spec.expected.rules.join(", ")}`
+                : ""}
+            </small>
+          </p>
+        )}
         <div className="row">
           <select
             aria-label="Scenario"
+            value={scenario}
+            disabled={continuous}
             onChange={(e) => choose(e.target.value)}
           >
-            <option>LAB-7-CLONED-BADGE</option>
-            <option>benign</option>
+            {(library.data ?? [{ name: "LAB-7-CLONED-BADGE", title: "" }]).map(
+              (s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name}
+                </option>
+              ),
+            )}
+            <option value="benign">benign</option>
           </select>
+          <input
+            aria-label="Seed"
+            type="number"
+            min={0}
+            max={1000000}
+            value={seed}
+            onChange={(e) =>
+              reseed(
+                Math.max(0, Math.min(1000000, Number(e.target.value) || 0)),
+              )
+            }
+            style={{ width: "7em" }}
+          />
+          <button
+            type="button"
+            title="Random seed picks a new victim and start time"
+            onClick={() => reseed(Math.floor(Math.random() * 1000000))}
+          >
+            random victim
+          </button>
           <select aria-label="Mode" onChange={(e) => set(e.target.value)}>
             <option>replay</option>
             <option>live</option>
             <option>stress</option>
+            <option>continuous</option>
           </select>
+          {(continuous || live) && (
+            <select
+              aria-label="Time warp"
+              value={live?.warp ?? warp}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                rewarp(v);
+                if (live) action("live/warp?value=" + v);
+              }}
+            >
+              {(live?.warps ?? [1, 10, 60, 300]).map((w) => (
+                <option key={w} value={w}>
+                  {w}×
+                </option>
+              ))}
+            </select>
+          )}
           <button
             className="primary"
             disabled={busy}
             onClick={() =>
-              action("scenarios/" + scenario + "/run?mode=" + mode)
+              action(
+                continuous
+                  ? "live?seed=" + seed + "&warp=" + warp
+                  : "scenarios/" +
+                      scenario +
+                      "/run?mode=" +
+                      mode +
+                      "&seed=" +
+                      seed,
+              )
             }
           >
             Run scenario
@@ -512,6 +599,28 @@ function Simulator({ data: d, user }: Props) {
           {d.edges.filter((e) => e.type === "FOLLOWED_BY").length} correlations
           · {d.incidents.length} incidents · {d.predictions.length} predictions
         </code>
+        {live && (
+          <div className="live-log">
+            <p>
+              <strong>Simulated clock {stamp(live.clock)}</strong> · {live.warp}
+              × · keeps {live.retain_hours} h · closes incidents after{" "}
+              {live.close_after_minutes} min quiet · {live.upcoming} scenario
+              {live.upcoming === 1 ? "" : "s"} scheduled
+            </p>
+            {live.injected.length > 0 && (
+              <ul>
+                {[...live.injected].reverse().map((i) => (
+                  <li key={i.at + i.name}>
+                    <code>{stamp(i.at)}</code> {i.title}{" "}
+                    <small>
+                      ({i.kind}, seed {i.seed}, {i.events} events)
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </article>
       <Feed data={d} />
       <Graph data={d} />

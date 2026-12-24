@@ -1,6 +1,12 @@
-- ['2026-01-06T21:02:10Z', physical, user, U-1029, badge_tap, Main Gate, {direction: exit}]
-- ['2026-01-07T02:13:05Z', physical, credential, C-4471, door_open, D-7, {impossible_presence: true, associated_device: LT-1029, z: {presence: 3.5}}]
-- ['2026-01-07T02:14:00Z', physical, credential, C-STAFF, door_open, D-7, {decoy: 'Authorised staff • no device change'}]
-- ['2026-01-07T02:17:40Z', network, device, LT-1029, vlan_join, VLAN-30, {switch: SW-A7, port: 14, vlan: 30, fingerprint: changed, z: {vlan: 3.5}}]
-- ['2026-01-07T02:19:00Z', network, device, LT-STUDENT, vlan_join, VLAN-30, {vlan: 30, decoy: 'Known student device • expected VLAN'}]
-- ['2026-01-07T02:21:30Z', network, device, LT-1029, flow, 203.0.113.45, {protocol: TLS, outbound_mb: 1800, z: {outbound: 3.5}}]
+name: LAB-7-CLONED-BADGE
+title: LAB-7 cloned badge
+kind: attack
+summary: A badge is used at the Server Annex at night after its owner left the site, the owner's laptop joins VLAN-30 with a changed fingerprint and sends 1.8 GB over TLS. Two decoys share the timing.
+expected: {incident: true, band: Critical, rules: [P-01, P-02, P-03], decoys_rejected: true}
+events:
+  - ['2026-01-06T21:02:10Z', physical, user, U-1029, badge_tap, Main Gate, {direction: exit}]
+  - ['2026-01-07T02:13:05Z', physical, credential, C-4471, door_open, D-7, {impossible_presence: true, associated_device: LT-1029, z: {presence: 3.5}}]
+  - ['2026-01-07T02:14:00Z', physical, credential, C-STAFF, door_open, D-7, {decoy: 'Authorised staff • no device change'}]
+  - ['2026-01-07T02:17:40Z', network, device, LT-1029, vlan_join, VLAN-30, {switch: SW-A7, port: 14, vlan: 30, fingerprint: changed, z: {vlan: 3.5}}]
+  - ['2026-01-07T02:19:00Z', network, device, LT-STUDENT, vlan_join, VLAN-30, {vlan: 30, decoy: 'Known student device • expected VLAN'}]
+  - ['2026-01-07T02:21:30Z', network, device, LT-1029, flow, 203.0.113.45, {protocol: TLS, outbound_mb: 1800, z: {outbound: 3.5}}]

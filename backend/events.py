@@ -9,13 +9,15 @@ from typing import Literal
 import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from .world import build
+
 
 def config(name):
     with open("config/" + name + ".yaml", encoding="utf8") as f:
         return yaml.safe_load(f)
 
 
-top = config("topology")
+top = build(config("topology"), config("world"))
 
 
 def digest(value):

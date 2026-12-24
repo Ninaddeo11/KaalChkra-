@@ -1,0 +1,15 @@
+name: INSIDER-EXFILTRATION
+title: Insider stages data out at night
+kind: attack
+summary: An authorised user badges in after midnight, opens their usual door, connects their own laptop and sends three medium uploads to one endpoint a few minutes apart.
+roles:
+  victim: {}
+start: {day: 1, time: '00:20', jitter: 5400}
+expected: {incident: true, band: Medium, rules: [P-03]}
+events:
+  - [0, physical, credential, '{victim.credential}', badge_tap, Main Gate, {direction: entry, associated_device: '{victim.device}'}]
+  - [60, physical, credential, '{victim.credential}', door_open, '{victim.door}', {associated_device: '{victim.device}'}]
+  - [180, network, device, '{victim.device}', dhcp_lease, 'DHCP-{victim.code}', {vlan: '{victim.vlan}', switch: '{victim.switch}', lease_seconds: 3600}]
+  - [420, network, device, '{victim.device}', flow, '{external}', {protocol: TLS, outbound_mb: 350, z: {outbound: 2.5}}]
+  - [600, network, device, '{victim.device}', flow, '{external}', {protocol: TLS, outbound_mb: 380, z: {outbound: 2.5}}]
+  - [780, network, device, '{victim.device}', flow, '{external}', {protocol: TLS, outbound_mb: 360, z: {outbound: 2.5}}]

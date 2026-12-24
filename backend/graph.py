@@ -6,7 +6,10 @@ import networkx as nx
 
 from .events import digest
 from .predict import predictions
-from .scoring import c, risk, score
+from .scoring import c, ceiling, risk, score
+
+# Skip pairs whose best possible score is below the link threshold.
+PRUNE = True
 
 
 class GraphStore(Protocol):
@@ -41,9 +44,10 @@ def correlate(records: list[dict]):
     leases: dict[str, tuple] = {}
     clusters = nx.DiGraph()
     rejected: list[dict] = []
+    stamps = [time(e) for e in records]
     for j, e in enumerate(records):
         a = e["attributes"]
-        now = time(e)
+        now = stamps[j]
         if a["ip"]:
             if e["action"] == "dhcp_lease":
                 leases[a["ip"]] = (
@@ -78,14 +82,17 @@ def correlate(records: list[dict]):
         ]
         for i in candidates:
             prev = records[i]
-            dt = (now - time(prev)).total_seconds()
+            dt = (now - stamps[i]).total_seconds()
             if dt > c["window"]:
                 break
+            decoy = a.get("decoy") or prev["attributes"].get("decoy")
+            if PRUNE and not decoy and ceiling(prev, e) < c["link"]:
+                continue
             s = score(prev, e, dt)
             if s["gate"] and s["confidence"] >= c["link"]:
                 clusters.add_edge(i, j, **s)
                 break
-            if a.get("decoy") or prev["attributes"].get("decoy"):
+            if decoy:
                 rejected.append(dict(events=[prev["event_id"], e["event_id"]], **s))
         for k in keys:
             index[k].append(j)

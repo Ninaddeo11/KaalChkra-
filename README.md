@@ -36,6 +36,15 @@ python scripts/feed.py samples/cert_http.csv --mapping cert_http --shift-to 2026
 
 Mappings cover the CERT Insider Threat r4.2 logon, device and http files, LANL 2015 auth and flows, and native Kaalchakra JSON lines. The files in `samples/` are synthetic rows in those layouts. Rows are validated before upload; `--rejects` writes skipped and rejected rows with reasons. Other options are `--batch` (up to 2,000), `--rate` (events per second), `--limit`, `--shift-to` (move the first event to a time while keeping gaps) and `--as-background` (keep large imports out of the Recent views). Replays are idempotent. Every ingest rebuilds the graph, so keep imports to tens of thousands of events. Use only data you are permitted to process; user and credential IDs are pseudonymised on ingest but other fields are stored as given.
 
+## Scale and evaluation
+
+```sh
+python -m backend.evaluate bench --users 50 200 1000
+python -m backend.evaluate all --out docs/evaluation.md
+```
+
+The default world has 200 users (about 2,700 events a simulated day, 0.1-second rebuilds) and is the recommended demo size. WORLD_USERS=1000 works at about 1.2 seconds per rebuild; use the Incident scope rather than the full graph there. [docs/evaluation.md](docs/evaluation.md) holds the latest timings and detection results across seeds.
+
 ## Vercel Services
 
 Import the repository root as one Vercel project. Keep the project root at `.`. [vercel.json](vercel.json) sends `/v1/*` to FastAPI and other paths to Vite. The frontend's own rewrites cover React routes and leave Vite modules and static assets intact. FastAPI starts at `backend.main:app` from the repository root to load shared YAML. Browser requests, reports, authentication cookies and the socket share the same origin. There are no service bindings. PostgreSQL and the optional investigator are external. Interactive API docs remain local.
@@ -89,6 +98,7 @@ Run browser tests against a disposable local demo on 8000. They start a new scen
 ## Architecture and reference
 
 - [System design, data contract, correlation, risk and prediction](docs/architecture.md)
+- [Scale and detection evaluation](docs/evaluation.md)
 - [API and integrations](docs/api-reference.md) · [OpenAPI explorer](http://127.0.0.1:8000/docs)
 - [Security and deployment](docs/security.md) · [Progress and limitations](docs/implementation-progress.md)
 

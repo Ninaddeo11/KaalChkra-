@@ -141,6 +141,23 @@ def build(base, cfg):
     return merge(base, generate(cfg)) if cfg.get("enabled") else copy.deepcopy(base)
 
 
+def resize(top, base, cfg, users=None, seed=None):
+    """Rebuild the shared topology dict in place for another world size.
+
+    Every engine module holds a reference to the same dict, so it is updated
+    rather than replaced. Used by benchmarks and evaluation.
+    """
+    cfg = dict(cfg)
+    if users is not None:
+        cfg["users"] = users
+    if seed is not None:
+        cfg["seed"] = seed
+    fresh = merge(base, generate(cfg))
+    top.clear()
+    top.update(fresh)
+    return top
+
+
 def summary(top):
     return {section: len(top.get(section, {})) for section in SECTIONS}
 

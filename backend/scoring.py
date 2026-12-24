@@ -14,7 +14,8 @@ def anomaly(a):
     return min(1, max(map(abs, a["z"].values()), default=0) / c["z_limit"])
 
 
-def score(left, right, dt):
+def shared(left, right):
+    """Identity and device dimensions of a pair, and whether it mixes physical and network."""
     a, b = left["attributes"], right["attributes"]
 
     def same(k):
@@ -43,6 +44,29 @@ def score(left, right, dt):
         and a["mac"][:8] == b["mac"][:8]
         else 0
     )
+    return identity, device, mixed
+
+
+def ceiling(left, right):
+    """Highest confidence the pair could reach: perfect timing and anomaly, best prior.
+
+    A pair whose ceiling is below the link threshold can never link, so the
+    correlator skips scoring it. This is exact, not an approximation.
+    """
+    identity, device, _ = shared(left, right)
+    w = c["weights"]
+    best = (
+        w["temporal"]
+        + w["behavioural"]
+        + w["identity"] * identity
+        + w["device"] * device
+    )
+    return min(100, 100 * max(1, c["prior"]) * best)
+
+
+def score(left, right, dt):
+    a, b = left["attributes"], right["attributes"]
+    identity, device, mixed = shared(left, right)
     dims = dict(
         temporal=temporal(dt),
         identity=identity,

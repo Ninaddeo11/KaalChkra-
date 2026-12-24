@@ -1,0 +1,18 @@
+# LANL Comprehensive, Multi-Source Cyber-Security Events (2015), flows.txt.
+# No header. Byte count becomes outbound_mb.
+name: lanl-flows
+format: csv
+header: false
+columns: [time, duration, src_computer, src_port, dst_computer, dst_port, protocol, packets, bytes]
+timestamp: {field: time, epoch: seconds, base: '2026-01-05T00:00:00+00:00'}
+event:
+  source: network
+  entity_type: device
+  entity_id: '{src_computer}'
+  action: flow
+  target_id: '{dst_computer}'
+  attributes:
+    outbound_mb: {field: bytes, scale: 0.000001}
+    protocol: '{protocol}'
+    dst_port: '{dst_port}'
+    duration: {field: duration, type: int}

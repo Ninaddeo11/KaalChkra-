@@ -1,0 +1,14 @@
+# CERT Insider Threat Test Dataset r4.2, logon.csv: id,date,user,pc,activity
+# Logoff has no Kaalchakra action, so only Logon rows are kept.
+name: cert-logon
+format: csv
+where: {activity: [Logon]}
+timestamp: {field: date, format: '%m/%d/%Y %H:%M:%S'}
+event:
+  source: identity
+  entity_type: user
+  entity_id: '{user}'
+  action: login
+  target_id: '{pc}'
+  attributes:
+    workstation: '{pc}'

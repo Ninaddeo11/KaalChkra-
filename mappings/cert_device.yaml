@@ -1,0 +1,15 @@
+# CERT Insider Threat Test Dataset r4.2, device.csv: id,date,user,pc,activity
+# Removable media has no dedicated action: a Connect becomes a flow from the PC
+# to REMOVABLE-MEDIA with channel usb. Disconnect rows are skipped.
+name: cert-device
+format: csv
+timestamp: {field: date, format: '%m/%d/%Y %H:%M:%S'}
+event:
+  source: network
+  entity_type: device
+  entity_id: '{pc}'
+  action: {field: activity, map: {Connect: flow}}
+  target_id: REMOVABLE-MEDIA
+  attributes:
+    user_id: '{user}'
+    channel: usb

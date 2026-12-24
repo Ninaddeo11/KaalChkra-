@@ -1,0 +1,25 @@
+id,date,user,pc,url
+{1WMN-5QYY20PK-4J3TXHWT},01/04/2010 08:20:00,AAB0001,PC-1000,http://files.example.com/upload?id=7
+{4SKT-QXKHTU51-1BX2XG79},01/04/2010 08:31:00,DGH0233,PC-1411,http://files.example.com/upload?id=7
+{P3YX-D1MATSJX-266XACQH},01/04/2010 08:36:00,CEF0107,PC-1274,http://news.example.net/today
+{TWBP-58TZFNAG-KXQ5PLVF},01/04/2010 09:04:00,DGH0233,PC-1411,http://news.example.net/today
+{29JG-BT2CM8Q6-XXYW6S7W},01/04/2010 09:07:00,AAB0001,PC-1000,http://intranet.example.org/wiki
+{SC7J-B6ZS5NZT-81VPD2E8},01/04/2010 09:08:00,FLM0411,PC-1685,http://docs.example.org/handbook
+{V6F8-9W7WXZME-MS990GPB},01/04/2010 09:11:00,EJK0318,PC-1548,http://intranet.example.org/wiki
+{5RP3-89J8PT7J-WZ1NKKKJ},01/04/2010 09:13:00,CEF0107,PC-1274,http://news.example.net/today
+{DCTV-MJTYJ5LM-DMK27BVQ},01/04/2010 09:28:00,BCD0042,PC-1137,http://mail.example.com/inbox
+{8ZF5-2KWK8C6A-DGYSXBL8},01/04/2010 09:36:00,AAB0001,PC-1000,http://files.example.com/upload?id=7
+{NF33-NLRQ7PZL-335ZPV46},01/04/2010 09:43:00,BCD0042,PC-1137,http://files.example.com/upload?id=7
+{FPNH-FYLHMP3N-3BKTUZ1A},01/04/2010 09:48:00,DGH0233,PC-1411,http://mail.example.com/inbox
+{695T-Y7JGKQY5-0DWSF55Y},01/04/2010 09:51:00,EJK0318,PC-1548,http://files.example.com/upload?id=7
+{99GT-UCFCE94G-056BKWJB},01/04/2010 09:59:00,FLM0411,PC-1685,http://docs.example.org/handbook
+{G1FL-SBCE9HXK-V6RW5R1R},01/04/2010 10:03:00,BCD0042,PC-1137,http://intranet.example.org/wiki
+{8W2C-7RM4NH60-69B7P0C9},01/04/2010 10:19:00,CEF0107,PC-1274,http://docs.example.org/handbook
+{5JUR-9WT3BY9L-9HZPEL51},01/04/2010 10:30:00,AAB0001,PC-1000,http://files.example.com/upload?id=7
+{HG21-ARNDSL9T-ZFSLCPH4},01/04/2010 10:36:00,BCD0042,PC-1137,http://intranet.example.org/wiki
+{CY58-CN6DUFLE-TPAUC6SE},01/04/2010 10:41:00,EJK0318,PC-1548,http://docs.example.org/handbook
+{L9R7-DYQ15FRC-A20F4MLR},01/04/2010 10:44:00,DGH0233,PC-1411,http://files.example.com/upload?id=7
+{LN8X-1TL5FBYE-J9R6KWM7},01/04/2010 10:46:00,FLM0411,PC-1685,http://files.example.com/upload?id=7
+{HJA0-F72X8YFB-SRH0RVMV},01/04/2010 11:21:00,CEF0107,PC-1274,http://files.example.com/upload?id=7
+{ABXM-5GR6L86H-EJA9VK2S},01/04/2010 11:51:00,EJK0318,PC-1548,http://intranet.example.org/wiki
+{B4UK-0A4HGQW4-E0T44VS4},01/04/2010 11:52:00,FLM0411,PC-1685,http://intranet.example.org/wiki

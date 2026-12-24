@@ -1,0 +1,3 @@
+{"timestamp": "2026-01-06T10:00:00+00:00", "source": "physical", "entity_type": "credential", "entity_id": "C-SAMPLE-1", "action": "badge_tap", "target_id": "Main Gate", "attributes": {"direction": "entry"}}
+{"timestamp": "2026-01-06T10:04:00+00:00", "source": "network", "entity_type": "device", "entity_id": "LT-SAMPLE-1", "action": "dhcp_lease", "target_id": "DHCP-SAMPLE", "attributes": {"mac": "02-00-5E-00-00-01", "ip": "192.0.2.40", "lease_seconds": 600}, "event_id": "SRC-000172"}
+{"timestamp": "2026-01-06T10:09:00+00:00", "source": "identity", "entity_type": "user", "entity_id": "U-SAMPLE-1", "action": "login", "target_id": "SSO-PORTAL"}

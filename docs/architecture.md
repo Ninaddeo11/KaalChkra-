@@ -34,6 +34,10 @@ backend/live.py runs a simulated clock from 07:45 on the background start date. 
 
 The workspace keeps only the last 12 simulated hours in memory, but an incident's events stay until its last event leaves the window, so closed incidents do not change. Incidents close after 120 minutes of simulated silence and Active incidents counts only open ones. The database keeps every event; a restored continuous run reloads only the retention window. These settings live under live in config/world.yaml. A four-day soak at 300× held 13 to 21 MB of traced memory with about 2,300 records at the daily peak, a median tick of 0.39 seconds and no background event in any incident.
 
+## External data replay
+
+backend/feed.py maps CSV or JSON lines to the event schema with a YAML recipe from mappings/: field placeholders, value maps (an unmapped value skips the row), URL host extraction, numeric scaling, row filters and three timestamp forms (strptime format, offset seconds from a base time, ISO 8601). Each row is validated locally with the same Input model as the API, so one bad row cannot fail a batch. Valid events are posted to /v1/events in batches with optional rate limiting, an optional shift that moves the first event to a chosen time while keeping gaps, and a dataset attribute. The source row is kept as raw evidence. Imported identifiers are not in the topology, so they get no baselines or inventory links and rarely correlate until a mapping supplies shared signals such as a fingerprint.
+
 ## Predictions and narratives
 
 P-01 filters the credential allowlist by door sensitivity and zone adjacency. P-02 ranks reachable VLAN assets. P-03 considers the current endpoint, earlier contacts and shared ASN observations. P-04 traverses permitted role paths with BFS capped at three hops, ranking criticality × 0.7^hops. Rules run on incident events. Likelihoods are heuristic scores in config/rules, not calibrated probabilities. Prediction links never feed the observed graph's scoring pass.

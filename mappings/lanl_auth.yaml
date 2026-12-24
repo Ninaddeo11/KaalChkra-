@@ -1,0 +1,19 @@
+# LANL Comprehensive, Multi-Source Cyber-Security Events (2015), auth.txt.
+# No header. time is seconds from the start of the collection; base places it.
+# Only LogOn orientation rows are kept.
+name: lanl-auth
+format: csv
+header: false
+columns: [time, src_user, dst_user, src_computer, dst_computer, auth_type, logon_type, orientation, result]
+where: {orientation: [LogOn]}
+timestamp: {field: time, epoch: seconds, base: '2026-01-05T00:00:00+00:00'}
+event:
+  source: identity
+  entity_type: user
+  entity_id: '{src_user}'
+  action: {field: result, map: {Success: login, Fail: login_failed}}
+  target_id: '{dst_computer}'
+  attributes:
+    source_computer: '{src_computer}'
+    auth_type: '{auth_type}'
+    logon_type: '{logon_type}'

@@ -25,6 +25,17 @@ Compose starts PostgreSQL 17 with a named volume, runs Alembic upgrades and star
 4. Open Incidents → LAB-7 CLONED BADGE. Review the confidence dimensions, rejected decoys, version and investigator citations. Timeline replays the foreground sequence, compressing idle gaps. Use 1×, 5×, 20×, step buttons or the scrubber.
 5. Expand Predictions for D-9, NAS-RESEARCH-01 and possible repeated contact with 203.0.113.45. Reports downloads PDF, JSON, timeline and SHA-256 manifest files. Admins can review access in Audit.
 
+## Replay external data
+
+`scripts/feed.py` streams CSV or JSON lines into `POST /v1/events` through a mapping in `mappings/`. Run it from the repository root against a running instance. The password comes from KAAL_PASSWORD or a prompt.
+
+```sh
+python scripts/feed.py samples/cert_logon.csv --mapping cert_logon --dry-run
+python scripts/feed.py samples/cert_http.csv --mapping cert_http --shift-to 2026-01-06T15:00:00Z
+```
+
+Mappings cover the CERT Insider Threat r4.2 logon, device and http files, LANL 2015 auth and flows, and native Kaalchakra JSON lines. The files in `samples/` are synthetic rows in those layouts. Rows are validated before upload; `--rejects` writes skipped and rejected rows with reasons. Other options are `--batch` (up to 2,000), `--rate` (events per second), `--limit`, `--shift-to` (move the first event to a time while keeping gaps) and `--as-background` (keep large imports out of the Recent views). Replays are idempotent. Every ingest rebuilds the graph, so keep imports to tens of thousands of events. Use only data you are permitted to process; user and credential IDs are pseudonymised on ingest but other fields are stored as given.
+
 ## Vercel Services
 
 Import the repository root as one Vercel project. Keep the project root at `.`. [vercel.json](vercel.json) sends `/v1/*` to FastAPI and other paths to Vite. The frontend's own rewrites cover React routes and leave Vite modules and static assets intact. FastAPI starts at `backend.main:app` from the repository root to load shared YAML. Browser requests, reports, authentication cookies and the socket share the same origin. There are no service bindings. PostgreSQL and the optional investigator are external. Interactive API docs remain local.

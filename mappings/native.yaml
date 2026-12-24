@@ -1,0 +1,6 @@
+# JSON lines that already hold Kaalchakra event fields (timestamp, source,
+# entity_type, entity_id, action, target_id and optional schema fields). Keys
+# outside the event schema are dropped; event_id is kept as the source ID.
+name: native
+format: jsonl
+passthrough: true

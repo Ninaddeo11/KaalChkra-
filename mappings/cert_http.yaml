@@ -1,0 +1,15 @@
+# CERT Insider Threat Test Dataset r4.2, http.csv: id,date,user,pc,url[,content]
+# Each visit becomes a flow from the PC to the URL's host.
+name: cert-http
+format: csv
+timestamp: {field: date, format: '%m/%d/%Y %H:%M:%S'}
+event:
+  source: network
+  entity_type: device
+  entity_id: '{pc}'
+  action: flow
+  target_id: {field: url, host: true}
+  attributes:
+    user_id: '{user}'
+    protocol: HTTP
+    url: '{url}'

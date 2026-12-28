@@ -22,5 +22,9 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-}
       DEMO: ${DEMO:-true}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      WEBHOOK_BAND: ${WEBHOOK_BAND:-High}
+      PUBLIC_URL: ${PUBLIC_URL:-}
 volumes:
   data:

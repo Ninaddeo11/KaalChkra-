@@ -15,11 +15,14 @@ import {
   stamp,
   short,
   save,
+  STATES,
+  VERDICTS,
   type Data,
   type Incident,
   type Profile,
   type RecordEvent,
   type Scenario,
+  type Webhooks,
 } from "./api";
 import { EdgeInfo, Raw } from "./Evidence";
 import ShlokaExperience from "./ShlokaExperience";
@@ -46,6 +49,10 @@ function Cases({ data }: { data: Data }) {
             <code>{i.id}</code>
             <span>
               Risk {fmt(i.risk)} · {fmt(i.confidence)}% confidence · {i.status}
+              {i.case &&
+                " · Case " +
+                  i.case.state +
+                  (i.case.owner ? " (" + i.case.owner + ")" : "")}
             </span>
             <small>
               Created {stamp(i.created)} · Updated {stamp(i.updated)}
@@ -284,6 +291,121 @@ function Investigator({ i }: { i: Incident }) {
     </section>
   );
 }
+export function CasePanel({ i, user }: { i: Incident; user: Profile }) {
+  const qc = useQueryClient();
+  const [msg, set] = useState("");
+  const [verdict, pick] = useState("");
+  const [note, write] = useState("");
+  const c = i.case;
+  if (!c) return null;
+  const edit = user.role !== "Viewer";
+  async function change(body: Record<string, string>) {
+    try {
+      await api("incidents/" + i.id + "/case", {
+        ...body,
+        revision: c!.revision,
+      });
+      set("Saved");
+      write("");
+      pick("");
+      qc.invalidateQueries({ queryKey: ["workspace"] });
+    } catch (e) {
+      set((e as Error).message);
+    }
+  }
+  const show = (v: string | null) =>
+    v === null || v === ""
+      ? "none"
+      : (VERDICTS as Record<string, string>)[v] || v;
+  return (
+    <section className="panel">
+      <h3>Case</h3>
+      <p>
+        <strong>{c.state}</strong> ·{" "}
+        {c.owner ? "Owner " + c.owner : "Unassigned"}
+        {c.verdict && " · " + VERDICTS[c.verdict]}
+      </p>
+      {edit && (
+        <>
+          <div className="row">
+            {c.owner !== user.name && (
+              <button onClick={() => change({ owner: user.name })}>
+                Assign to me
+              </button>
+            )}
+            {STATES.filter((s) => s !== c.state && s !== "Resolved").map(
+              (s) => (
+                <button key={s} onClick={() => change({ state: s })}>
+                  {c.state === "Resolved" ? "Reopen as " + s : "Mark " + s}
+                </button>
+              ),
+            )}
+          </div>
+          {c.state !== "Resolved" && (
+            <div className="row">
+              <select
+                aria-label="Verdict"
+                value={verdict}
+                onChange={(e) => pick(e.target.value)}
+              >
+                <option value="">Choose a verdict</option>
+                {Object.entries(VERDICTS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={!verdict}
+                onClick={() => change({ state: "Resolved", verdict })}
+              >
+                Resolve
+              </button>
+            </div>
+          )}
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              change({ note });
+            }}
+          >
+            <input
+              aria-label="Case note"
+              placeholder="Add a note"
+              maxLength={1000}
+              value={note}
+              onChange={(e) => write(e.target.value)}
+            />
+            <button disabled={!note.trim()}>Add note</button>
+          </form>
+        </>
+      )}
+      <p role="status">{msg}</p>
+      {c.notes.map((n, k) => (
+        <p key={k}>
+          <small>
+            {stamp(n.at)} · {n.by}
+          </small>
+          <br />
+          {n.text}
+        </p>
+      ))}
+      <details>
+        <summary>History ({c.history.length})</summary>
+        {c.history.map((h, k) => (
+          <p key={k}>
+            <small>
+              {stamp(h.at)} · {h.by}
+            </small>{" "}
+            {h.field}: {h.field === "verdict" ? show(h.old) : h.old || "none"} →{" "}
+            {h.field === "verdict" ? show(h.new) : h.new || "none"}
+          </p>
+        ))}
+      </details>
+    </section>
+  );
+}
 function Analysis({ data, incident, user, page }: Props) {
   const i = data.incidents.find((v) => v.id === incident);
   if (!i) return <h2>Incident not found</h2>;
@@ -303,6 +425,7 @@ function Analysis({ data, incident, user, page }: Props) {
           </div>
         ))}
       </div>
+      <CasePanel i={i} user={user} />
       <Investigator i={i} />
       <div className="panel">
         <h3>Cross-domain evidence</h3>
@@ -627,6 +750,77 @@ function Simulator({ data: d, user }: Props) {
     </>
   );
 }
+function Hooks() {
+  const q = useQuery({
+    queryKey: ["webhooks"],
+    queryFn: () => api<Webhooks>("webhooks"),
+    refetchInterval: 5000,
+  });
+  const [msg, set] = useState("");
+  const h = q.data;
+  if (!h) return null;
+  return (
+    <>
+      <h3>Incident webhooks</h3>
+      {h.enabled ? (
+        <>
+          <p>
+            Sending to {h.target} for {h.band} and above ·{" "}
+            {h.signed ? "Signed (HMAC-SHA256)" : "Unsigned: set WEBHOOK_SECRET"}
+            {h.pending > 0 && " · " + h.pending + " pending"}
+          </p>
+          <button
+            onClick={async () => {
+              try {
+                await api("webhooks/test", {});
+                set("Test queued");
+                setTimeout(() => q.refetch(), 1500);
+              } catch (e) {
+                set((e as Error).message);
+              }
+            }}
+          >
+            Send test
+          </button>
+          <p role="status">{msg}</p>
+          {h.recent.length > 0 && (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {["Event", "Incident", "Result", "Attempts", "Sent"].map(
+                      (k) => (
+                        <th key={k}>{k}</th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {h.recent.map((d) => (
+                    <tr key={d.id}>
+                      <td>{d.type}</td>
+                      <td>{d.incident || "none"}</td>
+                      <td>
+                        {d.ok ? "Delivered " + d.result : "Failed " + d.result}
+                      </td>
+                      <td>{d.attempts}</td>
+                      <td>{stamp(d.at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      ) : (
+        <p>
+          Off. Set WEBHOOK_URL (and WEBHOOK_SECRET) on the server to alert a
+          chat channel or automation tool.
+        </p>
+      )}
+    </>
+  );
+}
 function Admin({ page, user }: Props) {
   const logs = page === "audit",
     allowed = user.role === "Admin";
@@ -718,6 +912,7 @@ function Admin({ page, user }: Props) {
                   <button>Apply</button>
                 </form>
                 <p>{msg}</p>
+                <Hooks />
               </>
             )}
           </>

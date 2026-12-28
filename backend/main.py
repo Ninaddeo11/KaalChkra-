@@ -26,7 +26,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, text
 
-from . import scenarios
+from . import notify, scenarios
+from .cases import Change
 from .db import Session, hosted
 from .events import Input, config, normalize
 from .live import CFG as LIVE
@@ -198,7 +199,7 @@ def update(
     with lock:
         c.update(link=link, incident=incident)
         audit(u.id, "thresholds", f"{link}/{incident}")
-        state.graph = state.store.snapshot(state.records)
+        state.rebuild()
         state.publish("incident_update", {"reset": True})
     return settings()
 
@@ -324,6 +325,27 @@ def incidents(offset: int = 0, limit: int = 100, u=Depends(current)):
 @api.get("/incidents/{id}")
 def incident(id: str, u=Depends(current)):
     return state.incident(id)
+
+
+@api.post("/incidents/{id}/case")
+def case(id: str, body: Change, u=require("Analyst")):
+    inc, changed = state.update_case(id, body, u.id)
+    for field in changed:
+        audit(u.id, "case " + field, id)
+    return inc["case"]
+
+
+@api.get("/webhooks")
+def webhooks(u=require("Admin")):
+    return notify.status()
+
+
+@api.post("/webhooks/test")
+def webhook_test(u=require("Admin")):
+    if not notify.url:
+        raise HTTPException(409, "No webhook configured: set WEBHOOK_URL")
+    audit(u.id, "webhook test", notify.masked())
+    return {"queued": notify.send("webhook.test")}
 
 
 @api.get("/predictions")

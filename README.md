@@ -76,6 +76,8 @@ See [.env.example](.env.example). Local defaults require no environment file. If
 
 DEMO defaults to true. Never expose this instance to the public internet or ingest personal data. Use a separate fresh database, HTTPS, DEMO=false, a strong ADMIN_PASSWORD of at least 12 characters, JWT_SECRET of at least 32 characters and a restricted ORIGINS list for non-demo testing. Without JWT_SECRET demo tokens expire on restart. Changing the signing key changes identity aliases. [Security notes](docs/security.md) describe remaining deployment work.
 
+WEBHOOK_URL optionally sends signed incident alerts to Slack, Teams or an automation tool; see [Webhooks](docs/api-reference.md#webhooks). Analysts work each incident as a case (owner, state, verdict, notes) from its incident page.
+
 INVESTIGATOR_URL optionally points to a trusted JSON evidence ranking service. No model credentials or recording are bundled. For audio place a licensed file under frontend/public/audio/shloka and set VITE_SHLOKA_URL to its public path at build time. Playback requires a click.
 
 ## Validation

@@ -54,6 +54,50 @@ export type Incident = {
   updated: string;
   status: string;
   version: string;
+  case?: Case;
+};
+export const STATES = [
+  "New",
+  "Acknowledged",
+  "Investigating",
+  "Resolved",
+] as const;
+export const VERDICTS = {
+  true_positive: "True positive",
+  false_positive: "False positive",
+  benign: "Benign (authorised activity)",
+} as const;
+export type Case = {
+  key: string;
+  state: (typeof STATES)[number];
+  owner: string;
+  verdict: keyof typeof VERDICTS | null;
+  notes: { at: string; by: string; text: string }[];
+  history: {
+    at: string;
+    by: string;
+    field: string;
+    old: string | null;
+    new: string | null;
+  }[];
+  opened: string;
+  revision: number;
+};
+export type Webhooks = {
+  enabled: boolean;
+  target: string;
+  band: string;
+  signed: boolean;
+  pending: number;
+  recent: {
+    id: string;
+    type: string;
+    incident: string;
+    at: string;
+    result: string;
+    attempts: number;
+    ok: boolean;
+  }[];
 };
 export type RecordEvent = {
   event_id: string;

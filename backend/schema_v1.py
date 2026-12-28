@@ -59,6 +59,15 @@ class Incident(Base):
     info = data()
 
 
+class Case(Base):
+    """Analyst workflow for one incident; see backend/cases.py."""
+
+    __tablename__ = "cases"
+    id = key()
+    run: Mapped[str] = mapped_column(ForeignKey("scenario_runs.id"), index=True)
+    info = data()
+
+
 class Entity(Base):
     __tablename__ = "entities"
     id = key()

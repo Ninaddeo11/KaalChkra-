@@ -31,6 +31,22 @@ GET simulator/scenarios lists the scenario library: name, title, kind (attack or
 
 GET reports/{id}/export?format=json accepts json, pdf, timeline or manifest. SHA-256 manifest keys are event IDs. POST users?role=Viewer creates or updates another account. GET config reads settings and POST config?link=60&incident=65 applies runtime thresholds. GET metrics returns workspace counters.
 
+## Case workflow
+
+Every incident carries a case: state (New, Acknowledged, Investigating or Resolved), owner, verdict, notes, history, opened and revision. Incidents are rebuilt from events, so a case is keyed by the incident's first event and follows the incident as it grows. POST incidents/{id}/case (Analyst) accepts any of state, owner, verdict, note and revision:
+
+```json
+{"state": "Resolved", "verdict": "false_positive", "note": "Approved backup window", "revision": 3}
+```
+
+Resolving needs a verdict: true_positive, false_positive or benign. Moving a resolved case to another state clears its verdict. owner must be an existing username, or an empty string to unassign. Send the revision you loaded to get 409 instead of overwriting another analyst's change. A case holds at most 100 notes of up to 1,000 characters. Each changed field is written to the audit log as "case state", "case owner", "case verdict" or "case note", and the updated incident goes out on the stream. Cases belong to a run: reset or a new scenario starts fresh ones.
+
+## Webhooks
+
+Set WEBHOOK_URL to POST incident alerts to a chat channel or automation tool. The target is read only from the environment. Alerts go out for incidents at WEBHOOK_BAND (default High) or above: incident.created when an incident first reaches that band, incident.escalated when its band rises, and incident.case_updated when an analyst changes its state. Rebuilds and repeated ingests do not alert twice. The JSON body holds id, type, sent, the incident's id, title, band, risk, confidence, status, times, event count and case state, an optional link built from PUBLIC_URL, and a one-line text field that Slack and Teams incoming webhooks display as is. It carries no event attributes, entity identifiers or raw evidence.
+
+Headers: X-Kaalchakra-Event, X-Kaalchakra-Delivery (unique, for de-duplication), X-Kaalchakra-Timestamp and, when WEBHOOK_SECRET is set, X-Kaalchakra-Signature: sha256= followed by the hex HMAC-SHA256 of "<timestamp>.<body>". Receivers should check the signature and reject old timestamps. Delivery runs on a background thread with a five-second timeout. Server errors, 429 and network failures are retried after 1, 4 and 16 seconds; other 4xx responses are not. GET webhooks (Admin) shows the masked target, band, signing and the last 50 deliveries. POST webhooks/test (Admin) sends a webhook.test message and returns 409 when no URL is set. Delivery state is process-local and is lost on restart.
+
 ## Stream
 
 Connect to /v1/stream?since_seq=N with the access cookie. Envelopes contain type, seq, ts and payload. Node, edge, prediction and incident updates contain batched items and removed IDs. Heartbeats occur at 15-second intervals while connected. The ring retains 256 workspace updates. Heartbeats reuse the connection's last sequence number and do not consume ring entries. If a cursor falls behind the ring or exceeds the current sequence, only that connection receives an incident_update with reset=true and the current sequence. Refresh the snapshot on reset or reconnect. The UI coalesces deltas into snapshot refreshes and patches graph elements by ID. During disconnection it polls every five seconds.

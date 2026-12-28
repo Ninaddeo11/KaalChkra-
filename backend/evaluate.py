@@ -62,18 +62,21 @@ def tick(records):
     os.environ.setdefault("DATABASE_URL", url)
     from sqlalchemy import create_engine
 
-    from . import db, state
+    from . import db, notify, state
 
     engine = create_engine(url)
     db.Base.metadata.create_all(engine)
     old = db.Session.kw.get("bind")
     db.Session.configure(bind=engine)
+    # Benchmark incidents are not real alerts: keep any configured webhook quiet.
+    hook, notify.url = notify.url, ""
     try:
         w = state.Workspace()
         w.replace(records[:-10])
         took, _ = best_of(lambda: w.ingest(records[-10:]), 1)
         return took
     finally:
+        notify.url = hook
         db.Session.configure(bind=old)
         engine.dispose()
         folder.cleanup()

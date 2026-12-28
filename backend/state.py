@@ -6,10 +6,11 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select
 
+from . import cases, notify
 from .db import Session
 from .events import digest
 from .graph import GraphStore, NetworkStore
-from .schema_v1 import Base, Event, Incident, Run
+from .schema_v1 import Base, Case, Event, Incident, Run, User
 from .security import demo
 from .simulator import lab, noise
 
@@ -70,10 +71,64 @@ class Workspace:
                         keep = last - timedelta(hours=run.info["retain_hours"])
                         query = query.where(Event.timestamp >= keep)
                 self.records = list(db.scalars(query.order_by(Event.timestamp)))
-                self.graph = self.store.snapshot(self.records)
-                self.status = "Restored"
-                return
+        if self.run:
+            self.rebuild()
+            self.status = "Restored"
+            return
         self.replace([*noise(), *lab()] if demo else [])
+
+    def attach(self, db, g, run):
+        """Give every incident in g its case, opening cases for new incidents.
+
+        Returns the webhook alerts now due, to send once db commits.
+        """
+        rows = {
+            row.info["key"]: row
+            for row in db.scalars(select(Case).where(Case.run == run))
+        }
+        alerts = []
+        for inc in g["incidents"]:
+            row = next((rows[e] for e in inc["events"] if e in rows), None)
+            if row is None:
+                key = inc["events"][0]
+                row = Case(id=run + key, run=run, info=cases.blank(key, inc["created"]))
+                db.add(row)
+                rows[key] = row
+            info = dict(row.info)
+            kind = notify.due(inc, info)
+            if kind:
+                info["notified"] = inc["band"]
+                alerts.append((kind, inc))
+            if info != row.info:
+                row.info = info
+            inc["case"] = cases.view(info)
+        return alerts
+
+    def rebuild(self):
+        """Recompute the graph from the held records, keeping cases."""
+        with lock, Session.begin() as db:
+            g = self.store.snapshot(self.records)
+            alerts = self.attach(db, g, self.run) if self.run else []
+            self.graph = g
+        for kind, inc in alerts:
+            notify.send(kind, inc)
+
+    def update_case(self, id, change, by):
+        with lock, Session.begin() as db:
+            inc = self.incident(id)
+            row = db.get(Case, self.run + inc["case"]["key"])
+            users = set(db.scalars(select(User.id)))
+            info, changed = cases.apply(dict(row.info), change, by, users)
+            if changed:
+                row.info = info
+                inc["case"] = cases.view(info)
+        if changed:
+            self.publish("incident_update", dict(items=[inc], removed=[], reset=False))
+            if "state" in changed and notify.RANK.index(
+                inc["band"]
+            ) >= notify.RANK.index(notify.band):
+                notify.send("incident.case_updated", inc, by)
+        return inc, changed
 
     def replace(self, events, info=None):
         with lock:
@@ -181,6 +236,7 @@ class Workspace:
                         if rows:
                             db.execute(Base.metadata.tables[table].insert(), rows)
             db.flush()
+            alerts = self.attach(db, g, run)
             db.commit()
             old = self.graph
             self.records, self.graph, self.run = records, g, run
@@ -201,7 +257,9 @@ class Workspace:
                             reset=reset,
                         ),
                     )
-            return len(fresh)
+        for kind, inc in alerts:
+            notify.send(kind, inc)
+        return len(fresh)
 
     def incident(self, id):
         return find(self.graph["incidents"], id)
@@ -226,6 +284,9 @@ class Workspace:
             metrics={
                 "Total events": len(self.records),
                 "Active incidents": sum(i["status"] == "Active" for i in incidents),
+                "Open cases": sum(
+                    i.get("case", {}).get("state") != "Resolved" for i in incidents
+                ),
                 "Critical threats": sum(i["band"] == "Critical" for i in incidents),
                 "Avg. confidence": round(
                     sum(i["confidence"] for i in incidents) / max(1, len(incidents)), 1

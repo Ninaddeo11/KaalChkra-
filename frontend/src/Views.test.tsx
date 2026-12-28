@@ -3,9 +3,9 @@ import { it, expect, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
-import { Views } from "./Views";
+import { CasePanel, Views } from "./Views";
 import { Public } from "./Public";
-import type { Data } from "./api";
+import type { Data, Incident } from "./api";
 afterEach(cleanup);
 it("links the landing page to login", () => {
   render(
@@ -92,4 +92,54 @@ it("reveals prediction rationale", () => {
   view("predictions");
   fireEvent.click(screen.getByText("P-01"));
   expect(screen.getByText("Unusual door").closest("details")?.open).toBe(true);
+});
+function panel(role: string) {
+  const i = {
+    id: "INC-0001",
+    title: "Badge",
+    events: [],
+    severity: 88,
+    tightness: 65,
+    novelty: 87,
+    status: "Active",
+    version: "1",
+    band: "Critical",
+    risk: 81,
+    confidence: 77,
+    created: "2026-01-07",
+    updated: "2026-01-07",
+    case: {
+      key: "EV-1",
+      state: "New",
+      owner: "",
+      verdict: null,
+      notes: [{ at: "2026-01-07T02:30:00Z", by: "ana", text: "Called guard" }],
+      history: [],
+      opened: "2026-01-07",
+      revision: 0,
+    },
+  } satisfies Incident;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CasePanel i={i} user={{ name: "ana", role, demo: true }} />
+    </QueryClientProvider>,
+  );
+}
+it("lets analysts work a case and needs a verdict to resolve", () => {
+  panel("Analyst");
+  expect(screen.getByText("Assign to me")).toBeTruthy();
+  expect(screen.getByText("Mark Acknowledged")).toBeTruthy();
+  const resolve = screen.getByText("Resolve") as HTMLButtonElement;
+  expect(resolve.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Verdict"), {
+    target: { value: "false_positive" },
+  });
+  expect(resolve.disabled).toBe(false);
+  expect(screen.getByText("Called guard")).toBeTruthy();
+});
+it("shows viewers the case without controls", () => {
+  panel("Viewer");
+  expect(screen.getByText(/Unassigned/)).toBeTruthy();
+  expect(screen.queryByText("Assign to me")).toBeNull();
+  expect(screen.queryByLabelText("Case note")).toBeNull();
 });

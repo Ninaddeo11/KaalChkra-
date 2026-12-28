@@ -38,6 +38,7 @@ export type Scenario = {
     band?: string;
     rules?: string[];
     decoys_rejected?: boolean;
+    attack?: string[];
   };
 };
 export type Incident = {
@@ -55,6 +56,17 @@ export type Incident = {
   status: string;
   version: string;
   case?: Case;
+  attack?: AttackTag[];
+};
+export type AttackTag = {
+  id: string;
+  name: string;
+  framework: string;
+  tactics: string[];
+  reason: string;
+  url: string;
+  events: string[];
+  first: string;
 };
 export const STATES = [
   "New",

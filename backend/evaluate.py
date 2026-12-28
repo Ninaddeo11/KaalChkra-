@@ -204,6 +204,8 @@ NOTES = """## Reading the tables
   that gap; *Events until detection* shows the incident forms once the
   intrusion itself starts (worst run across seeds).
 - Controls are benign look-alikes; a control incident counts as a false alarm.
+- *Expected outcome met* counts runs that meet everything a scenario expects:
+  incident or none, minimum band, predictions, rejected decoys and techniques.
 """
 
 

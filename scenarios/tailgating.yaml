@@ -6,7 +6,7 @@ roles:
   victim: {secure: true, title: staff}
   lead: {same: victim, title: lead, fallback: {credential: C-FACILITIES}}
 start: {day: 1, time: '00:40', jitter: 5400}
-expected: {incident: true, band: High, rules: [P-03], decoys_rejected: true}
+expected: {incident: true, band: High, rules: [P-03], decoys_rejected: true, attack: [PHY-02, T1200, T1048.002]}
 events:
   - [0, physical, credential, '{victim.credential}', door_denied, '{victim.secure}', {associated_device: '{victim.device}', z: {presence: 2.5}}]
   - [14, physical, credential, '{lead.credential}', door_open, '{victim.secure}', {decoy: 'Authorised lead • valid badge'}]

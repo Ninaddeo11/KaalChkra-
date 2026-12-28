@@ -2,7 +2,7 @@ name: LAB-7-CLONED-BADGE
 title: LAB-7 cloned badge
 kind: attack
 summary: A badge is used at the Server Annex at night after its owner left the site, the owner's laptop joins VLAN-30 with a changed fingerprint and sends 1.8 GB over TLS. Two decoys share the timing.
-expected: {incident: true, band: Critical, rules: [P-01, P-02, P-03], decoys_rejected: true}
+expected: {incident: true, band: Critical, rules: [P-01, P-02, P-03], decoys_rejected: true, attack: [PHY-01, T1200, T1048.002]}
 events:
   - ['2026-01-06T21:02:10Z', physical, user, U-1029, badge_tap, Main Gate, {direction: exit}]
   - ['2026-01-07T02:13:05Z', physical, credential, C-4471, door_open, D-7, {impossible_presence: true, associated_device: LT-1029, z: {presence: 3.5}}]

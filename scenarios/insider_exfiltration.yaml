@@ -5,7 +5,7 @@ summary: An authorised user badges in after midnight, opens their usual door, co
 roles:
   victim: {}
 start: {day: 1, time: '00:20', jitter: 5400}
-expected: {incident: true, band: Medium, rules: [P-03]}
+expected: {incident: true, band: Medium, rules: [P-03], attack: [T1048.002, T1030]}
 events:
   - [0, physical, credential, '{victim.credential}', badge_tap, Main Gate, {direction: entry, associated_device: '{victim.device}'}]
   - [60, physical, credential, '{victim.credential}', door_open, '{victim.door}', {associated_device: '{victim.device}'}]

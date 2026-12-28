@@ -56,6 +56,9 @@ function Cases({ data }: { data: Data }) {
             </span>
             <small>
               Created {stamp(i.created)} · Updated {stamp(i.updated)}
+              {i.attack?.length
+                ? " · " + i.attack.map((t) => t.id).join(", ")
+                : ""}
             </small>
             Investigate →
           </Link>
@@ -406,6 +409,47 @@ export function CasePanel({ i, user }: { i: Incident; user: Profile }) {
     </section>
   );
 }
+export function Techniques({ i }: { i: Incident }) {
+  if (!i.attack?.length) return null;
+  return (
+    <section className="panel">
+      <h3>Techniques</h3>
+      <p>
+        <small>
+          MITRE ATT&CK Enterprise has no physical-access techniques, so physical
+          steps carry KAALCHAKRA PHY- tags instead.
+        </small>
+      </p>
+      {i.attack.map((t) => (
+        <details key={t.id}>
+          <summary>
+            {t.url ? (
+              <a
+                className="tag"
+                href={t.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t.id}
+              </a>
+            ) : (
+              <code className="tag">{t.id}</code>
+            )}{" "}
+            {t.name} · {t.tactics.join(", ")}
+          </summary>
+          <p>
+            {t.reason} <small>({t.framework})</small>
+          </p>
+          {t.events.map((id) => (
+            <Link key={id} className="chip" to={"/app/evidence?q=" + id}>
+              {id}
+            </Link>
+          ))}
+        </details>
+      ))}
+    </section>
+  );
+}
 function Analysis({ data, incident, user, page }: Props) {
   const i = data.incidents.find((v) => v.id === incident);
   if (!i) return <h2>Incident not found</h2>;
@@ -448,6 +492,7 @@ function Analysis({ data, incident, user, page }: Props) {
           <pre>{JSON.stringify(data.rejected, null, 2)}</pre>
         </details>
       </div>
+      <Techniques i={i} />
       {page !== "intelligence" && <Graph data={data} incident={incident} />}
       <Feed data={data} />
       <Hops data={data} incident={incident} />
@@ -621,6 +666,9 @@ function Simulator({ data: d, user }: Props) {
                 : "no incident"}
               {spec.expected.rules?.length
                 ? ` · predictions ${spec.expected.rules.join(", ")}`
+                : ""}
+              {spec.expected.attack?.length
+                ? ` · techniques ${spec.expected.attack.join(", ")}`
                 : ""}
             </small>
           </p>

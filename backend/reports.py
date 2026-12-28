@@ -93,6 +93,10 @@ def pdf(data):
         i["id"] + "    " + i["title"],
         f"{i['band']}    Risk {i['risk']:.2f}    Confidence {i['confidence']:.2f}",
         data["narrative"]["summary"],
+        *(
+            f"{t['id']}  {t['name']}  ({', '.join(t['tactics'])})"
+            for t in i.get("attack", [])
+        ),
         "Timeline (UTC)",
     ]
     for v in data["events"]:

@@ -1,0 +1,89 @@
+# Technique tags for incidents, read by backend/attack.py.
+#
+# A tag applies when an incident's own events (decoys are never part of an
+# incident) match its rule:
+#   actions          event actions that can count
+#   all              conditions every counted event must meet
+#   any              conditions of which a counted event must meet at least one
+#   min              counted events needed (default 1)
+#   distinct_targets different target_id values needed (default 1)
+#   same_target      count only the largest group of events sharing a target
+# A condition is {attr: <dotted attribute path>, eq: <value>},
+# {attr: ..., gte: <number>} or {after: <action>} (an earlier event in the
+# incident has that action).
+#
+# MITRE ATT&CK Enterprise has no physical-access techniques, so physical
+# behaviour gets KAALCHAKRA's own PHY- tags instead of a borrowed ID.
+techniques:
+  - id: PHY-01
+    framework: KAALCHAKRA physical
+    name: Credential used while its holder is off site
+    tactics: [Physical access]
+    reason: A door opened with a credential whose holder had already left the site.
+    actions: [door_open, badge_tap]
+    all: [{attr: impossible_presence, eq: true}]
+
+  - id: PHY-02
+    framework: KAALCHAKRA physical
+    name: Entry after a denied badge (tailgating)
+    tactics: [Physical access]
+    reason: A badge was refused at a door that later activity shows its holder got past.
+    actions: [door_denied]
+
+  - id: T1110.001
+    framework: MITRE ATT&CK
+    name: "Brute Force: Password Guessing"
+    tactics: [Credential Access]
+    reason: Repeated failed logins to one account on one asset.
+    actions: [login_failed]
+    min: 3
+    same_target: true
+
+  - id: T1078
+    framework: MITRE ATT&CK
+    name: Valid Accounts
+    tactics: [Initial Access, Persistence, Privilege Escalation, Defense Evasion]
+    reason: A real account signed in from an unregistered or compromised device, or right after failed guesses.
+    actions: [login]
+    any:
+      - {attr: randomized, eq: true}
+      - {attr: compromised, eq: true}
+      - {after: login_failed}
+
+  - id: T1200
+    framework: MITRE ATT&CK
+    name: Hardware Additions
+    tactics: [Initial Access]
+    reason: A device with a randomised MAC or a changed fingerprint joined the network.
+    actions: [dhcp_lease, vlan_join]
+    any:
+      - {attr: randomized, eq: true}
+      - {attr: fingerprint, eq: changed}
+
+  - id: T1021
+    framework: MITRE ATT&CK
+    name: Remote Services
+    tactics: [Lateral Movement]
+    reason: One account signed in to two or more different assets within the incident.
+    actions: [login]
+    distinct_targets: 2
+
+  - id: T1048.002
+    framework: MITRE ATT&CK
+    name: "Exfiltration Over Alternative Protocol: Exfiltration Over Asymmetric Encrypted Non-C2 Protocol"
+    tactics: [Exfiltration]
+    reason: 100 MB or more left the network over TLS to an external endpoint.
+    actions: [flow]
+    all:
+      - {attr: protocol, eq: TLS}
+      - {attr: outbound_mb, gte: 100}
+
+  - id: T1030
+    framework: MITRE ATT&CK
+    name: Data Transfer Size Limits
+    tactics: [Exfiltration]
+    reason: Three or more similar large uploads to the same endpoint, minutes apart.
+    actions: [flow]
+    all: [{attr: outbound_mb, gte: 100}]
+    min: 3
+    same_target: true

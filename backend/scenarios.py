@@ -204,6 +204,10 @@ def check(name, graph, ids):
     missing = set(exp.get("rules", [])) - rules
     if missing:
         problems.append(f"missing predictions {sorted(missing)}")
+    found = {t["id"] for i in mine for t in i.get("attack", [])}
+    missing = set(exp.get("attack", [])) - found
+    if missing:
+        problems.append(f"missing techniques {sorted(missing)}")
     if exp.get("decoys_rejected") and not any(
         set(r["events"]) & ids for r in graph["rejected"]
     ):

@@ -127,6 +127,8 @@ def test_webhook_alerts_once(hook):
     ts = req.headers["X-Kaalchakra-Timestamp"]
     mac = hmac.new(b"s3cret", f"{ts}.{req.content.decode()}".encode(), hashlib.sha256)
     assert req.headers["X-Kaalchakra-Signature"] == "sha256=" + mac.hexdigest()
+    assert body["incident"]["attack"] == ["PHY-01", "T1200", "T1048.002"]
+    assert body["text"].endswith("PHY-01, T1200, T1048.002")
     assert body["incident"]["band"] == "Critical" and body["text"].startswith(
         "[Critical]"
     )

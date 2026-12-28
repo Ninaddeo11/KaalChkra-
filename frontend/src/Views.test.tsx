@@ -3,7 +3,7 @@ import { it, expect, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
-import { CasePanel, Views } from "./Views";
+import { CasePanel, Techniques, Views } from "./Views";
 import { Public } from "./Public";
 import type { Data, Incident } from "./api";
 afterEach(cleanup);
@@ -142,4 +142,45 @@ it("shows viewers the case without controls", () => {
   expect(screen.getByText(/Unassigned/)).toBeTruthy();
   expect(screen.queryByText("Assign to me")).toBeNull();
   expect(screen.queryByLabelText("Case note")).toBeNull();
+});
+it("links ATT&CK tags to MITRE and physical tags to nothing", () => {
+  const tag = (id: string, url: string) => ({
+    id,
+    name: id + " name",
+    framework: url ? "MITRE ATT&CK" : "KAALCHAKRA physical",
+    tactics: ["Exfiltration"],
+    reason: "Because",
+    url,
+    events: ["EV-1"],
+    first: "2026-01-07",
+  });
+  render(
+    <MemoryRouter>
+      <Techniques
+        i={{
+          id: "INC-0001",
+          title: "Badge",
+          events: ["EV-1"],
+          severity: 88,
+          tightness: 65,
+          novelty: 87,
+          status: "Active",
+          version: "1",
+          band: "Critical",
+          risk: 81,
+          confidence: 77,
+          created: "2026-01-07",
+          updated: "2026-01-07",
+          attack: [
+            tag("PHY-01", ""),
+            tag("T1048.002", "https://attack.mitre.org/techniques/T1048/002/"),
+          ],
+        }}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText("T1048.002").getAttribute("href")).toBe(
+    "https://attack.mitre.org/techniques/T1048/002/",
+  );
+  expect(screen.getByText("PHY-01").getAttribute("href")).toBeNull();
 });

@@ -7,7 +7,7 @@ roles:
   first: {different: [victim]}
   second: {different: [victim, first]}
 start: {day: 1, time: '01:10', jitter: 5400}
-expected: {incident: true, band: High, rules: [P-02, P-04]}
+expected: {incident: true, band: High, rules: [P-02, P-04], attack: [T1078, T1021, T1048.002]}
 events:
   - [0, network, device, '{victim.device}', vlan_join, 'VLAN-{first.vlan}', {vlan: '{first.vlan}', switch: '{first.switch}', compromised: true, role: '{victim.department}', z: {vlan: 3.0}}]
   - [140, identity, user, '{victim.user}', login, '{first.asset}', {mac: '{victim.mac}', compromised: true, role: '{victim.department}'}]

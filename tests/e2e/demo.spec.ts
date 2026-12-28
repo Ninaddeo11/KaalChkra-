@@ -47,7 +47,12 @@ test("LAB-7 investigation", async ({ page }) => {
   await go("incidents");
   await page.getByText("LAB-7 CLONED BADGE").click();
   await expect(page).toHaveURL(/INC-0001/);
-  await page.locator(".chip").first().click();
+  // Investigator citations, not the collapsed technique evidence links.
+  await page
+    .locator(".panel", { hasText: "AI investigator" })
+    .locator(".chip")
+    .first()
+    .click();
   await page.locator("details details summary").first().click();
   await expect(page.locator("pre").first()).toContainText("raw_evidence");
   await go("timeline");

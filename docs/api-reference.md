@@ -31,6 +31,23 @@ GET simulator/scenarios lists the scenario library: name, title, kind (attack or
 
 GET reports/{id}/export?format=json accepts json, pdf, timeline or manifest. SHA-256 manifest keys are event IDs. POST users?role=Viewer creates or updates another account. GET config reads settings and POST config?link=60&incident=65 applies runtime thresholds. GET metrics returns workspace counters.
 
+## Technique tags
+
+Each incident carries attack: a list of tags, each with id, name, framework, tactics, reason, url, events (the supporting event IDs, all from the incident itself) and first (the earliest supporting timestamp). MITRE ATT&CK Enterprise IDs link to attack.mitre.org. ATT&CK has no physical-access techniques, so physical steps get KAALCHAKRA tags with an empty url: PHY-01 (credential used while its holder is off site) and PHY-02 (entry after a denied badge). Rules live in config/attack.yaml and match event actions and attributes, never scenario names, so replayed and submitted data are tagged the same way.
+
+| Tag | Name | Tactic | Scenarios |
+| --- | --- | --- | --- |
+| PHY-01 | Credential used while its holder is off site | Physical access | LAB-7 |
+| PHY-02 | Entry after a denied badge (tailgating) | Physical access | Tailgating |
+| T1110.001 | Brute Force: Password Guessing | Credential Access | Brute force |
+| T1078 | Valid Accounts | Initial Access, Persistence, Privilege Escalation, Defense Evasion | Brute force, lateral movement, rogue device |
+| T1200 | Hardware Additions | Initial Access | LAB-7, rogue device, tailgating |
+| T1021 | Remote Services | Lateral Movement | Lateral movement |
+| T1048.002 | Exfiltration Over Asymmetric Encrypted Non-C2 Protocol | Exfiltration | Every attack scenario |
+| T1030 | Data Transfer Size Limits | Exfiltration | Insider exfiltration |
+
+Each attack scenario lists its techniques under expected.attack, and the evaluation's "Expected outcome met" column fails a run that misses one. Tags also appear in report exports (JSON and PDF) and as incident.attack IDs in webhook payloads.
+
 ## Case workflow
 
 Every incident carries a case: state (New, Acknowledged, Investigating or Resolved), owner, verdict, notes, history, opened and revision. Incidents are rebuilt from events, so a case is keyed by the incident's first event and follows the incident as it grows. POST incidents/{id}/case (Analyst) accepts any of state, owner, verdict, note and revision:
@@ -43,7 +60,7 @@ Resolving needs a verdict: true_positive, false_positive or benign. Moving a res
 
 ## Webhooks
 
-Set WEBHOOK_URL to POST incident alerts to a chat channel or automation tool. The target is read only from the environment. Alerts go out for incidents at WEBHOOK_BAND (default High) or above: incident.created when an incident first reaches that band, incident.escalated when its band rises, and incident.case_updated when an analyst changes its state. Rebuilds and repeated ingests do not alert twice. The JSON body holds id, type, sent, the incident's id, title, band, risk, confidence, status, times, event count and case state, an optional link built from PUBLIC_URL, and a one-line text field that Slack and Teams incoming webhooks display as is. It carries no event attributes, entity identifiers or raw evidence.
+Set WEBHOOK_URL to POST incident alerts to a chat channel or automation tool. The target is read only from the environment. Alerts go out for incidents at WEBHOOK_BAND (default High) or above: incident.created when an incident first reaches that band, incident.escalated when its band rises, and incident.case_updated when an analyst changes its state. Rebuilds and repeated ingests do not alert twice. The JSON body holds id, type, sent, the incident's id, title, band, risk, confidence, status, times, event count, technique IDs and case state, an optional link built from PUBLIC_URL, and a one-line text field that Slack and Teams incoming webhooks display as is. It carries no event attributes, entity identifiers or raw evidence.
 
 Headers: X-Kaalchakra-Event, X-Kaalchakra-Delivery (unique, for de-duplication), X-Kaalchakra-Timestamp and, when WEBHOOK_SECRET is set, X-Kaalchakra-Signature: sha256= followed by the hex HMAC-SHA256 of "<timestamp>.<body>". Receivers should check the signature and reject old timestamps. Delivery runs on a background thread with a five-second timeout. Server errors, 429 and network failures are retried after 1, 4 and 16 seconds; other 4xx responses are not. GET webhooks (Admin) shows the masked target, band, signing and the last 50 deliveries. POST webhooks/test (Admin) sends a webhook.test message and returns 409 when no URL is set. Delivery state is process-local and is lost on restart.
 

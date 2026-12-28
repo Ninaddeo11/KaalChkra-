@@ -133,7 +133,8 @@ small {
 }
 code,
 pre,
-.chip {
+.chip,
+.tag {
   font:
     12px/1.7 "JetBrains Mono",
     monospace;
@@ -488,7 +489,8 @@ details {
 summary {
   padding: 6px;
 }
-.chip {
+.chip,
+.tag {
   display: inline-block;
   padding: 5px 10px;
   background: var(--raised);

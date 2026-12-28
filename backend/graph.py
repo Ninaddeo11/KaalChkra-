@@ -4,6 +4,7 @@ from typing import Protocol
 
 import networkx as nx
 
+from .attack import tags
 from .events import digest
 from .predict import predictions
 from .scoring import c, ceiling, risk, score
@@ -197,6 +198,7 @@ class NetworkStore:
                     updated=max(e["ingest_time"] for e in events),
                     status="Active",
                     version=digest([ids, links, parts])[:12],
+                    attack=tags(events),
                     **parts,
                 )
             )

@@ -5,7 +5,7 @@ summary: An unregistered device fails six logins to one account on a sensitive s
 roles:
   victim: {}
 start: {day: 1, time: '01:50', jitter: 5400}
-expected: {incident: true, band: High, rules: [P-03]}
+expected: {incident: true, band: High, rules: [P-03], attack: [T1110.001, T1078, T1048.002]}
 events:
   - [0, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 1.5}}]
   - [21, identity, user, '{victim.user}', login_failed, '{victim.asset}', {mac: '{rogue_mac}', randomized: true, z: {failures: 2.0}}]

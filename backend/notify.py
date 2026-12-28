@@ -13,8 +13,8 @@ Each request carries:
                           sent only when WEBHOOK_SECRET is set
 
 The body has a top-level "text" line, so Slack and Teams incoming webhooks
-can display it as is. It holds incident scores and case state only: no event
-attributes, entity identifiers or raw evidence.
+can display it as is. It holds incident scores, technique IDs and case state
+only: no event attributes, entity identifiers or raw evidence.
 """
 
 import hashlib
@@ -94,6 +94,7 @@ def payload(kind, inc=None, by=""):
         created=inc["created"],
         updated=inc["updated"],
         events=len(inc["events"]),
+        attack=[t["id"] for t in inc.get("attack", [])],
         case=dict(
             state=case.get("state"),
             owner=case.get("owner") or None,
@@ -110,6 +111,11 @@ def payload(kind, inc=None, by=""):
     body["text"] = (
         f"[{inc['band']}] {inc['id']} {inc['title']}: {verb}, "
         f"risk {inc['risk']:.1f}, confidence {inc['confidence']:.1f}%"
+        + (
+            " · " + ", ".join(body["incident"]["attack"])
+            if body["incident"]["attack"]
+            else ""
+        )
         + (f" {body['link']}" if link else "")
     )
     return body

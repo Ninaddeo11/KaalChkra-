@@ -5,7 +5,7 @@ summary: A device with a randomised MAC authenticates to the network with a staf
 roles:
   victim: {}
 start: {day: 1, time: '02:30', jitter: 5400}
-expected: {incident: true, band: Medium}
+expected: {incident: true, band: Medium, attack: [T1200, T1078, T1048.002]}
 events:
   - [0, network, device, '{rogue}', dhcp_lease, 'DHCP-{victim.code}', {mac: '{rogue_mac}', randomized: true, user_id: '{victim.user}', vlan: '{victim.vlan}', switch: '{victim.switch}', lease_seconds: 3600, z: {device: 3.0}}]
   - [60, network, device, '{rogue}', vlan_join, 'VLAN-{victim.vlan}', {mac: '{rogue_mac}', randomized: true, user_id: '{victim.user}', vlan: '{victim.vlan}', switch: '{victim.switch}', z: {device: 3.0}}]

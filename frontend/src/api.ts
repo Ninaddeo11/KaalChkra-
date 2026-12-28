@@ -1,7 +1,32 @@
 import { create } from "zustand";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-export type Profile = { name: string; role: string; demo: boolean };
+export type Profile = {
+  name: string;
+  role: string;
+  demo: boolean;
+  showcase?: boolean;
+};
+export type Sources = {
+  sources: {
+    name: string;
+    target: string;
+    mapping: string;
+    interval_seconds: number;
+    retain_hours: number;
+    state: string;
+    polls: number;
+    last: string | null;
+    accepted: number;
+    total_accepted: number;
+    rejected: number;
+    error: string;
+  }[];
+  sensor: {
+    enabled: boolean;
+    upcoming: { slot: string; scenario: string; done: boolean }[];
+  };
+};
 export type Entity = {
   id: string;
   label: string;

@@ -11,4 +11,4 @@ COPY backend/requirements-dev.txt backend/requirements-dev.txt
 RUN pip install --no-cache-dir -r backend/requirements-dev.txt
 COPY . .
 COPY --from=web /app/frontend/dist frontend/dist
-CMD ["sh","-c","alembic upgrade head && uvicorn backend.main:app --host 0.0.0.0"]
+CMD ["sh","-c","alembic upgrade head && uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

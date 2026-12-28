@@ -100,7 +100,13 @@ function Workspace() {
         <Link to="/app">
           <Brand />
         </Link>
-        <small>{user.demo ? "DEMO • SYNTHETIC" : "LIVE"}</small>
+        <small>
+          {user.showcase
+            ? "PUBLIC SHOWCASE • SYNTHETIC"
+            : user.demo
+              ? "DEMO • SYNTHETIC"
+              : "LIVE"}
+        </small>
         <form
           className="search"
           onSubmit={(e) => {

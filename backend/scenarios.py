@@ -150,8 +150,11 @@ def start_time(spec, rand):
     return base + timedelta(seconds=rand.randint(0, s.get("jitter", 0)))
 
 
-def events(name, seed=7, days=0):
-    """Bound, normalised events; days moves the whole scenario by whole days."""
+def events(name, seed=7, days=0, raw=False):
+    """Bound, normalised events; days moves the whole scenario by whole days.
+
+    raw=True returns the Input objects before normalisation.
+    """
     spec = catalogue()[name]
     ctx, rand = bind(spec, seed)
     shift = timedelta(days=days)
@@ -167,20 +170,18 @@ def events(name, seed=7, days=0):
             ts = str(t)
         target = fill(target, ctx)
         out.append(
-            normalize(
-                Input(
-                    timestamp=ts,
-                    source=src,
-                    entity_type=kind,
-                    entity_id=fill(who, ctx),
-                    action=act,
-                    target_id=target,
-                    attributes=fill(attrs or {}, ctx),
-                    raw_evidence={"reader": target, "recorded": ts, "action": act},
-                )
+            Input(
+                timestamp=ts,
+                source=src,
+                entity_type=kind,
+                entity_id=fill(who, ctx),
+                action=act,
+                target_id=target,
+                attributes=fill(attrs or {}, ctx),
+                raw_evidence={"reader": target, "recorded": ts, "action": act},
             )
         )
-    return out
+    return out if raw else [normalize(e) for e in out]
 
 
 def check(name, graph, ids):

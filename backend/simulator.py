@@ -349,10 +349,22 @@ def legacy(seed):
 
 def noise(seed=7, days=None, start=None):
     """Routine background activity for every generated user, seeded."""
-    users = sorted(top.get("users", {}))
-    if not users:
+    if not top.get("users"):
         yield from legacy(seed)
         return
+    for e in raw_noise(seed, days, start):
+        yield normalize(e)
+
+
+def raw_noise(seed=7, days=None, start=None):
+    """The same activity as noise() before normalisation, as Input objects.
+
+    The sensor gateway serves these, so the receiving side normalises and
+    pseudonymises them exactly once.
+    """
+    users = sorted(top.get("users", {}))
+    if not users:
+        raise ValueError("raw_noise needs the world generator")
     cfg = BG
     rand = random.Random(seed)
     first = date.fromisoformat(start or cfg["start"])
@@ -377,5 +389,4 @@ def noise(seed=7, days=None, start=None):
             events.extend(routine(rand, day, u, flags.get(u, set())))
         events.extend(extras(rand, day, 0 if weekend else rand.randint(1, 3)))
     events.sort(key=lambda e: (e.timestamp, e.entity_id, e.action))
-    for e in events:
-        yield normalize(e)
+    return events

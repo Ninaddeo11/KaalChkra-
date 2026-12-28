@@ -13,13 +13,37 @@ from pydantic import BaseModel, Field
 from .db import Session, hosted
 from .schema_v1 import Audit, Role, User
 
-demo = os.getenv("DEMO", "false" if hosted else "true").lower() == "true"
+
+def settings(env, hosted):
+    """(demo, showcase) for an environment; raises on an unsafe combination.
+
+    A hosted instance may only run synthetic demo data as a showcase:
+    SHOWCASE=true, strong secrets, and raw uploads switched off.
+    """
+    showcase = env.get("SHOWCASE", "false").lower() == "true"
+    on = "true" if showcase or not hosted else "false"
+    demo = env.get("DEMO", on).lower() == "true"
+    if showcase and not demo:
+        raise RuntimeError("SHOWCASE needs DEMO=true")
+    if hosted and demo and not showcase:
+        raise RuntimeError("Hosted demo data needs SHOWCASE=true")
+    strong = (
+        len(env.get("JWT_SECRET", "")) >= 32
+        and len(env.get("ADMIN_PASSWORD", "")) >= 12
+        and env.get("ADMIN_PASSWORD") != "local-demo"
+    )
+    if (hosted or showcase or not demo) and not strong:
+        raise RuntimeError("Configure production secrets")
+    judge = env.get("JUDGE_PASSWORD", "")
+    if judge and (not showcase or len(judge) < 12):
+        raise RuntimeError("JUDGE_PASSWORD needs SHOWCASE=true and 12+ characters")
+    return demo, showcase
+
+
+demo, showcase = settings(os.environ, hosted)
 secret = os.getenv("JWT_SECRET") or secrets.token_hex(32)
 password = os.getenv("ADMIN_PASSWORD") or "local-demo"
-if (hosted or not demo) and (
-    len(os.getenv("JWT_SECRET", "")) < 32 or len(password) < 12
-):
-    raise RuntimeError("Configure production secrets")
+judge = os.getenv("JUDGE_PASSWORD", "")
 hasher = PasswordHasher()
 roles = ["Viewer", "Analyst", "Admin"]
 attempts: dict[str, deque] = defaultdict(deque)
@@ -52,6 +76,18 @@ def bootstrap():
                 raise RuntimeError("Use a fresh database for non-demo deployments")
         if not admin:
             db.add(User(id="admin", password=hasher.hash(password), role="Admin"))
+        if judge:
+            # The shared showcase login follows JUDGE_PASSWORD: changing the
+            # variable rotates it and signs out existing judge sessions.
+            u = db.get(User, "judge")
+            if u is None:
+                db.add(User(id="judge", password=hasher.hash(judge), role="Analyst"))
+            else:
+                try:
+                    hasher.verify(u.password, judge)
+                except VerifyMismatchError:
+                    u.password, u.epoch = hasher.hash(judge), u.epoch + 1
+                u.role = "Analyst"
 
 
 def verify(token, kind="access"):
@@ -95,7 +131,7 @@ def issue(response, u):
             samesite="strict",
             path="/v1",
         )
-    return dict(name=u.id, role=u.role, demo=demo)
+    return dict(name=u.id, role=u.role, demo=demo, showcase=showcase)
 
 
 def login(body: Login, request: Request, response: Response):

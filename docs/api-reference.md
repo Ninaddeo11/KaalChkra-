@@ -64,6 +64,12 @@ Set WEBHOOK_URL to POST incident alerts to a chat channel or automation tool. Th
 
 Headers: X-Kaalchakra-Event, X-Kaalchakra-Delivery (unique, for de-duplication), X-Kaalchakra-Timestamp and, when WEBHOOK_SECRET is set, X-Kaalchakra-Signature: sha256= followed by the hex HMAC-SHA256 of "<timestamp>.<body>". Receivers should check the signature and reject old timestamps. Delivery runs on a background thread with a five-second timeout. Server errors, 429 and network failures are retried after 1, 4 and 16 seconds; other 4xx responses are not. GET webhooks (Admin) shows the masked target, band, signing and the last 50 deliveries. POST webhooks/test (Admin) sends a webhook.test message and returns 409 when no URL is set. Delivery state is process-local and is lost on restart.
 
+## Feeds and the sensor gateway
+
+GET sources (Analyst) returns sources: one status per configured source (name, masked target, mapping, interval_seconds, retain_hours, state of off, waiting, ok, error or paused, polls, last, accepted in the last poll, total_accepted, rejected rows and the error class) and sensor: whether the built-in gateway is on and its scenario slots (slot start, scenario, done).
+
+GET /sensor/events.jsonl (outside /v1) is the synthetic sensor gateway. It is mounted only when SENSOR_TOKEN is set and needs Authorization: Bearer <SENSOR_TOKEN>. It returns native JSON lines for every generated-campus event in the last lookback_minutes (default 360, at most 720) of real UTC time: daily routines replayed onto today's date plus one library scenario per 45-minute slot (SENSOR_SLOT_MINUTES), mostly attacks and sometimes a benign control, ending about 20 minutes into its slot. Over a test day of 32 slots every scenario met its expected outcome and routine activity alone formed no incident. In showcase mode POST events returns 403.
+
 ## Stream
 
 Connect to /v1/stream?since_seq=N with the access cookie. Envelopes contain type, seq, ts and payload. Node, edge, prediction and incident updates contain batched items and removed IDs. Heartbeats occur at 15-second intervals while connected. The ring retains 256 workspace updates. Heartbeats reuse the connection's last sequence number and do not consume ring entries. If a cursor falls behind the ring or exceeds the current sequence, only that connection receives an incident_update with reset=true and the current sequence. Refresh the snapshot on reset or reconnect. The UI coalesces deltas into snapshot refreshes and patches graph elements by ID. During disconnection it polls every five seconds.

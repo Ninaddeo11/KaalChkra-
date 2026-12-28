@@ -4,7 +4,7 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, text
 
-from . import notify, scenarios
+from . import notify, pull, scenarios
 from .cases import Change
 from .db import Session, hosted
 from .events import Input, config, normalize
@@ -45,8 +45,12 @@ from .security import (
     issue,
     login,
     require,
+    showcase,
     verify,
 )
+from .sensor import router as sensor_router
+from .sensor import schedule as sensor_schedule
+from .sensor import token as sensor_token
 from .simulator import lab, noise
 from .state import find, lock, now, public, state
 
@@ -59,8 +63,10 @@ async def lifespan(app):
     except Exception as exc:
         logging.error("startup_failed error=%s", type(exc).__name__)
         raise RuntimeError("Application startup failed") from None
+    pull.start(state)
     logging.getLogger("uvicorn.error").info("startup_complete")
     yield
+    pull.stop()
 
 
 app = FastAPI(title="Kaalchakra", lifespan=lifespan)
@@ -77,6 +83,8 @@ if not origins and not hosted:
 for key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
     if hosted and os.getenv(key):
         origins.append(f"https://{os.environ[key]}")
+if hosted and os.getenv("RENDER_EXTERNAL_URL", "").startswith("https://"):
+    origins.append(os.environ["RENDER_EXTERNAL_URL"].rstrip("/"))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -112,6 +120,7 @@ def health():
     return {
         "status": "ok",
         "demo": demo,
+        "showcase": showcase,
         "local_demo": demo and not hosted and not os.getenv("ADMIN_PASSWORD"),
     }
 
@@ -154,7 +163,7 @@ def refresh(request: Request, response: Response):
 
 @api.get("/me")
 def me(u=Depends(current)):
-    return dict(name=u.id, role=u.role, demo=demo)
+    return dict(name=u.id, role=u.role, demo=demo, showcase=showcase)
 
 
 @api.post("/logout")
@@ -242,6 +251,10 @@ def evidence_access(
 
 @api.post("/events")
 def ingest(body: Input | list[Input], u=require("Analyst")):
+    if showcase:
+        # Only synthetic sources feed a public showcase: no uploads that
+        # could carry real personal data.
+        raise HTTPException(403, "Uploads are off in the public showcase")
     items = body if isinstance(body, list) else [body]
     if len(items) > 2000:
         raise HTTPException(413, "Batch limit 2000")
@@ -346,6 +359,17 @@ def webhook_test(u=require("Admin")):
         raise HTTPException(409, "No webhook configured: set WEBHOOK_URL")
     audit(u.id, "webhook test", notify.masked())
     return {"queued": notify.send("webhook.test")}
+
+
+@api.get("/sources")
+def source_status(u=require("Analyst")):
+    return dict(
+        sources=pull.status(),
+        sensor=dict(
+            enabled=bool(sensor_token),
+            upcoming=sensor_schedule(datetime.now(UTC)) if sensor_token else [],
+        ),
+    )
 
 
 @api.get("/predictions")
@@ -546,6 +570,9 @@ async def stream(ws: WebSocket, since_seq: int = 0):
 
 
 app.include_router(api)
+# Synthetic sensor gateway: off unless SENSOR_TOKEN is set.
+if sensor_token:
+    app.include_router(sensor_router)
 root = Path("frontend/dist").resolve()
 
 

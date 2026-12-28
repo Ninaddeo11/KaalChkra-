@@ -177,26 +177,41 @@ class Workspace:
                 )
             return count
 
-    def ingest(self, events, reset=False, info=None, keep_after=None):
+    def ingest(self, events, reset=False, info=None, keep_after=None, expire=None):
+        """Add events and rebuild.
+
+        keep_after drops every held event older than that time; expire
+        (dataset, cutoff) drops only events from that dataset older than the
+        cutoff, which is how pulled feeds age out.
+        """
         with lock, Session.begin() as db:
             run = now() + str(uuid4()) if reset else self.run
             if reset:
                 db.add(Run(id=run, info={"demo": demo} | (info or {})))
                 db.flush()
             existing = [] if reset else self.records
-            if keep_after:
-                # Drop old events, but keep an incident whole until its last
-                # event leaves the window, so closed incidents do not shrink.
+            if keep_after or expire:
+
+                def stale(v):
+                    if keep_after and v["timestamp"] < keep_after:
+                        return True
+                    return bool(
+                        expire
+                        and v["attributes"].get("dataset") == expire[0]
+                        and v["timestamp"] < expire[1]
+                    )
+
+                # Keep an incident whole until its last event goes stale, so
+                # closed incidents do not shrink.
+                by_id = {v["event_id"]: v for v in existing}
                 held = {
                     e
                     for i in self.graph.get("incidents", [])
-                    if i["created"] >= keep_after
+                    if not all(stale(by_id[x]) for x in i["events"] if x in by_id)
                     for e in i["events"]
                 }
                 existing = [
-                    v
-                    for v in existing
-                    if v["timestamp"] >= keep_after or v["event_id"] in held
+                    v for v in existing if not stale(v) or v["event_id"] in held
                 ]
             seen = {v["event_id"]: v for v in existing}
             fresh = []

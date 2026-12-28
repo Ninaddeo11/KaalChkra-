@@ -22,6 +22,7 @@ import {
   type Profile,
   type RecordEvent,
   type Scenario,
+  type Sources,
   type Webhooks,
 } from "./api";
 import { EdgeInfo, Raw } from "./Evidence";
@@ -798,6 +799,43 @@ function Simulator({ data: d, user }: Props) {
     </>
   );
 }
+function Feeds() {
+  const q = useQuery({
+    queryKey: ["sources"],
+    queryFn: () => api<Sources>("sources"),
+    refetchInterval: 5000,
+  });
+  const d = q.data;
+  if (!d) return null;
+  return (
+    <>
+      <h3>Live feeds</h3>
+      {d.sources.map((s) => (
+        <p key={s.name}>
+          <strong>{s.name}</strong> ·{" "}
+          {s.state === "off"
+            ? "Off: set its URL variable on the server to pull events"
+            : `${s.target} every ${s.interval_seconds} s · ${s.state}${
+                s.error ? " (" + s.error + ")" : ""
+              } · ${s.total_accepted} events pulled, ${s.accepted} in the last poll${
+                s.rejected ? ", " + s.rejected + " rows rejected" : ""
+              }${s.last ? " · last poll " + stamp(s.last) : ""}`}
+        </p>
+      ))}
+      {d.sensor.enabled && (
+        <p>
+          Synthetic sensor gateway on · scenario slots (UTC):{" "}
+          {d.sensor.upcoming
+            .map(
+              (u) =>
+                short(u.slot) + " " + u.scenario + (u.done ? " (done)" : ""),
+            )
+            .join(" · ")}
+        </p>
+      )}
+    </>
+  );
+}
 function Hooks() {
   const q = useQuery({
     queryKey: ["webhooks"],
@@ -913,6 +951,7 @@ function Admin({ page, user }: Props) {
             >
               Toggle high contrast
             </button>
+            {user.role !== "Viewer" && <Feeds />}
             {allowed && (
               <>
                 <h3>Create or update user</h3>

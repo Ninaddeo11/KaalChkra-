@@ -1,0 +1,18 @@
+# HTTP event sources polled by backend/pull.py.
+#   name             tags every event (attributes.dataset) and names its status
+#   url_env          environment variable holding the URL; empty means off
+#   token_env        variables tried in order for an optional bearer token
+#   mapping          recipe in mappings/ (native: rows already hold event fields)
+#   interval_seconds time between polls (minimum 5)
+#   retain_hours     how long this source's events stay in the workspace
+#
+# The default source points at the built-in synthetic sensor gateway when
+# FEED_URL is http://127.0.0.1:<port>/sensor/events.jsonl and SENSOR_TOKEN is
+# set. Point FEED_URL at a real gateway, with its own mapping, to pull that.
+sources:
+  - name: campus-feed
+    url_env: FEED_URL
+    token_env: [FEED_TOKEN, SENSOR_TOKEN]
+    mapping: native
+    interval_seconds: 30
+    retain_hours: 12

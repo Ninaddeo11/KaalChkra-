@@ -45,6 +45,19 @@ python -m backend.evaluate all --out docs/evaluation.md
 
 The default world has 200 users (about 2,700 events a simulated day, 0.1-second rebuilds) and is the recommended demo size. WORLD_USERS=1000 works at about 1.2 seconds per rebuild; use the Incident scope rather than the full graph there. [docs/evaluation.md](docs/evaluation.md) holds the latest timings and detection results across seeds.
 
+## Public showcase on Render
+
+[render.yaml](render.yaml) deploys a public, synthetic-only showcase: one Docker web service and a PostgreSQL database on Render's free plan. In the Render dashboard choose New → Blueprint, pick this repository, and enter ADMIN_PASSWORD and JUDGE_PASSWORD (12+ characters each) when prompted. Render generates JWT_SECRET and SENSOR_TOKEN. The service URL appears on the dashboard (https://kaalchakra.onrender.com or similar).
+
+- Judges sign in as `judge` (Analyst): they can run scenarios, work cases and export reports. Keep the admin login to yourself.
+- SHOWCASE=true is the only way a hosted instance runs demo data. It needs strong secrets and switches off POST /v1/events, so nobody can upload real personal data. The workspace starts with LAB-7 and seeded background.
+- The built-in synthetic sensor gateway serves the generated campus on real UTC time, with one library scenario every 45 minutes, and the feed poller pulls it every 30 seconds over loopback, exactly as it would pull a real gateway. Settings → Live feeds shows the poll status and the scenario slots.
+- Free plan limits: the service sleeps after 15 idle minutes and takes about a minute to wake (the feed backfills the last six hours on waking), and the free database expires after 30 days. Upgrade either in Render to keep it longer.
+
+## Pull events from a URL
+
+[config/sources.yaml](config/sources.yaml) lists HTTP sources. Each names the environment variable that holds its URL, a mapping recipe from [mappings/](mappings/), a poll interval and a retention window. Set FEED_URL (and FEED_TOKEN for a bearer token) to pull the default source, which expects native JSON lines; add a source with a CSV or JSONL recipe for other formats. Overlapping windows are fine: events already held are skipped. URLs come only from the environment and must be https outside demo mode, except loopback. Polling pauses during continuous simulation mode.
+
 ## Vercel Services
 
 Import the repository root as one Vercel project. Keep the project root at `.`. [vercel.json](vercel.json) sends `/v1/*` to FastAPI and other paths to Vite. The frontend's own rewrites cover React routes and leave Vite modules and static assets intact. FastAPI starts at `backend.main:app` from the repository root to load shared YAML. Browser requests, reports, authentication cookies and the socket share the same origin. There are no service bindings. PostgreSQL and the optional investigator are external. Interactive API docs remain local.

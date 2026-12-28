@@ -26,5 +26,10 @@ services:
       WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
       WEBHOOK_BAND: ${WEBHOOK_BAND:-High}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      FEED_URL: ${FEED_URL:-}
+      FEED_TOKEN: ${FEED_TOKEN:-}
+      SENSOR_TOKEN: ${SENSOR_TOKEN:-}
+      SHOWCASE: ${SHOWCASE:-false}
+      JUDGE_PASSWORD: ${JUDGE_PASSWORD:-}
 volumes:
   data:

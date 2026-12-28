@@ -64,23 +64,34 @@ def load_mapping(name):
 
 
 def rows(path, spec):
-    """Yield (line number, row dict) from a CSV or JSONL file."""
+    """Yield (line number, row dict) from a CSV or JSONL file.
+
+    path may also be an open text stream, such as a downloaded feed body.
+    """
+    if hasattr(path, "read"):
+        yield from read(path, spec)
+        return
     with open(path, encoding="utf8", newline="") as f:
-        if spec["format"] == "jsonl":
-            for n, line in enumerate(f, 1):
-                if line.strip():
-                    yield n, json.loads(line)
-            return
-        delimiter = spec.get("delimiter", ",")
-        if spec.get("header", True):
-            reader = csv.DictReader(f, delimiter=delimiter)
-            for n, row in enumerate(reader, 2):
-                yield n, {k.strip(): (v or "").strip() for k, v in row.items() if k}
-        else:
-            columns = spec["columns"]
-            for n, values in enumerate(csv.reader(f, delimiter=delimiter), 1):
-                if values:
-                    yield n, dict(zip(columns, (v.strip() for v in values)))
+        yield from read(f, spec)
+
+
+def read(f, spec):
+    """Yield (line number, row dict) from an open text stream."""
+    if spec["format"] == "jsonl":
+        for n, line in enumerate(f, 1):
+            if line.strip():
+                yield n, json.loads(line)
+        return
+    delimiter = spec.get("delimiter", ",")
+    if spec.get("header", True):
+        reader = csv.DictReader(f, delimiter=delimiter)
+        for n, row in enumerate(reader, 2):
+            yield n, {k.strip(): (v or "").strip() for k, v in row.items() if k}
+    else:
+        columns = spec["columns"]
+        for n, values in enumerate(csv.reader(f, delimiter=delimiter), 1):
+            if values:
+                yield n, dict(zip(columns, (v.strip() for v in values)))
 
 
 def field(row, name):

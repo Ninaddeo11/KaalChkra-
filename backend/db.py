@@ -7,7 +7,10 @@ from sqlalchemy.orm import sessionmaker
 from .schema_v1 import Base as Base
 
 load_dotenv()
-hosted = os.getenv("VERCEL_ENV") in {"preview", "production"}
+# Vercel previews and production, and any Render service, are public hosts.
+hosted = os.getenv("VERCEL_ENV") in {"preview", "production"} or bool(
+    os.getenv("RENDER")
+)
 database_url = (
     os.environ["DATABASE_URL"]
     if hosted
